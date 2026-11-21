@@ -7,6 +7,7 @@ import {
   pickRoutine,
   routineProgress,
   trendingPosts,
+  nextStep,
 } from "../src/lib/homeCopy";
 
 const at = (h: number) => new Date(2026, 0, 1, h, 0, 0);
@@ -71,5 +72,27 @@ describe("trendingPosts", () => {
     const posts = [p("a", 1, 0, "2026-01-01T00:00:00Z"), p("b", 9, 0, "2026-01-01T00:00:00Z")];
     trendingPosts(posts);
     assert.equal(posts[0]!.id, "a");
+  });
+});
+
+describe("nextStep", () => {
+  const steps = [
+    { id: "b", stepOrder: 1, completed: false },
+    { id: "a", stepOrder: 0, completed: true },
+    { id: "c", stepOrder: 2, completed: false },
+  ];
+
+  test("is the first unticked step in order, whatever order they arrive in", () => {
+    assert.equal(nextStep({ steps })?.id, "b");
+  });
+
+  test("is null when everything is ticked or there are no steps", () => {
+    assert.equal(nextStep({ steps: steps.map((s) => ({ ...s, completed: true })) }), null);
+    assert.equal(nextStep({ steps: [] }), null);
+  });
+
+  test("does not reorder the caller's array", () => {
+    nextStep({ steps });
+    assert.equal(steps[0]!.id, "b");
   });
 });

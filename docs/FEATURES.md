@@ -134,7 +134,7 @@ Lumora is a skincare companion for people who are tired of generic advice. It le
 - Home check-in (mood 1–5, a note, up to 6 photos), `(main)/journal`, `(main)/my-stats`. Same-day edit and delete; deleting removes uploaded photos. The streak counts consecutive local days ending today, so it reads 0 until you check in. Free accounts keep photos on the device; premium accounts upload them.
 
 ### Routines ✅
-- `(main)/routine-builder`; `/routines`, `/routine-steps`. AM or PM routines built from catalog products, with step logging. The first routine awards a bounty.
+- `(main)/(tabs)/routine`, `(main)/routine-builder`, `(main)/premium`; `/routines` (`/me`, `/limits`, create, delete), `/routine-steps/:id/log`. AM or PM routines built from your shelf or the catalog, with step logging, a progress ring, a Morning/Evening switch and a delete confirmation. The first routine awards a bounty. Home shows the morning and evening routine with progress and a + button. **Free accounts can have 2 routines; Premium has no limit.** The API enforces it (403 with `code: "ROUTINE_LIMIT"`), the app shows a "1 of 2 free" badge and sends people at the limit to the Premium screen instead of the builder. Step ticks reset at midnight (`src/jobs/resetRoutineSteps.ts`, uses `TZ`). **Premium purchase is not connected:** the Premium screen says "Coming soon" and the buy button is disabled (`PREMIUM_PURCHASE_ENABLED` in `apps/mobile/src/lib/premium.ts`). The free limit is also written in `apps/mobile/src/lib/premium.ts` for the copy on that screen, and must match `apps/api/src/lib/routinePlan.ts`.
 
 ---
 

@@ -29,6 +29,7 @@ When you change one side of these, change the other side in the same task, or sa
 | Error shape `{ error: string }` | every `res.status(4xx/5xx).json({ error })` | `apiFetch` reads `data.error` and throws it |
 | Auth | `Authorization: Bearer <access token>`, checked by `requireAuth` | added by `apiFetch` from `useAuthStore` |
 | Google client ID | `GOOGLE_WEB_CLIENT_ID` | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (the values must be equal) |
+| Free routine limit (2) | `apps/api/src/lib/routinePlan.ts` `FREE_ROUTINE_LIMIT` | `apps/mobile/src/lib/premium.ts` `FREE_ROUTINE_LIMIT` (copy on the Premium screen only; screens use `GET /routines/limits`) |
 | Android package | — | `apps/mobile/app.json` `android.package` must match the Play URL `id=` in `apps/website/site.js` |
 
 Order of work for a new endpoint: API route → app `src/api` function with an explicit response type → screen. The [api-contract-checker](.claude/agents/api-contract-checker.md) agent audits this.

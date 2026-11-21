@@ -10,6 +10,7 @@ import reviewsRouter from "./routes/reviews";
 import checkinsRouter from "./routes/checkins";
 import ingredientsRouter from "./routes/ingredients";
 import { startStreakReminderJob } from './jobs/streakReminder'
+import { startRoutineResetJob } from './jobs/resetRoutineSteps'
 import recommendationsRouter from "./routes/recommendations";
 import routinesRouter from "./routes/routines";
 import routineStepsRouter from "./routes/routineSteps";
@@ -55,3 +56,4 @@ app.listen(PORT, () => {
 });
 void warmUpDatabase()
 startStreakReminderJob()
+startRoutineResetJob()

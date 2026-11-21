@@ -129,6 +129,15 @@ export function matchProducts(input: { lines: ReadTextLine[] } | { query: string
   });
 }
 
+// Saves an Open Beauty Facts product into the catalog (the server looks it up by barcode), so it
+// can go in a routine. Returns the catalog product, which may already have existed.
+export function importProduct(barcode: string) {
+  return apiFetch<Product>("/products/import", {
+    method: "POST",
+    body: JSON.stringify({ barcode }),
+  });
+}
+
 // The same verdict for a catalog product, for its detail page.
 export function getProductVerdict(id: string) {
   return apiFetch<{ verdict: Verdict; reviewCount: number; avgRating: number | null }>(

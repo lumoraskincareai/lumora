@@ -88,37 +88,39 @@ export function BriefSection({
   }
 
   return (
-    <Card className="p-4" style={cardStyle}>
+    <Card className="overflow-hidden" style={{ ...cardStyle, borderRadius: 28 }}>
       <DailyBrief brief={recommendation} />
 
-      {!recommendation.id ? null : feedbackGiven ? (
-        <View className="mt-4 rounded-lg py-2.5 items-center" style={{ backgroundColor: theme.primaryLight }}>
-          <Text className="text-xs font-medium" style={{ color: theme.primary }}>
-            {feedbackGiven === "helpful" ? "Glad it helped! ✓" : "Thanks — we'll adjust future picks."}
-          </Text>
-        </View>
-      ) : (
-        <View className="flex-row gap-2 mt-4">
-          <Pressable
-            onPress={() => onFeedback(true)}
-            accessibilityRole="button"
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg py-2.5"
-            style={{ backgroundColor: theme.primaryLight }}
-          >
-            <ThumbsUp size={14} color={theme.primary} />
-            <Text className="text-xs font-medium" style={{ color: theme.primary }}>Helpful</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => onFeedback(false)}
-            accessibilityRole="button"
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg py-2.5"
-            style={{ borderWidth: 1, borderColor: theme.border }}
-          >
-            <ThumbsDown size={14} color={theme.muted} />
-            <Text className="text-xs font-medium" style={{ color: theme.muted }}>Not for me</Text>
-          </Pressable>
-        </View>
-      )}
+      <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        {!recommendation.id ? null : feedbackGiven ? (
+          <View className="rounded-full py-3 items-center" style={{ backgroundColor: theme.primaryLight }}>
+            <Text className="text-xs font-medium" style={{ color: theme.primary }}>
+              {feedbackGiven === "helpful" ? "Glad it helped! ✓" : "Thanks — we'll adjust future picks."}
+            </Text>
+          </View>
+        ) : (
+          <View className="flex-row gap-2 self-stretch">
+            <Pressable
+              onPress={() => onFeedback(true)}
+              accessibilityRole="button"
+              className="flex-1 flex-row items-center justify-center gap-1.5 rounded-full"
+              style={{ height: 44, backgroundColor: theme.primaryLight }}
+            >
+              <ThumbsUp size={15} color={theme.primary} />
+              <Text className="text-xs font-medium" style={{ color: theme.primary }}>Helpful</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onFeedback(false)}
+              accessibilityRole="button"
+              className="flex-1 flex-row items-center justify-center gap-1.5 rounded-full"
+              style={{ height: 44, borderWidth: 1, borderColor: theme.border }}
+            >
+              <ThumbsDown size={15} color={theme.muted} />
+              <Text className="text-xs font-medium" style={{ color: theme.muted }}>Not for me</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
     </Card>
   );
 }

@@ -46,3 +46,8 @@ app-example
 
 # Firebase config (never commit)
 google-services.json
+
+# UI test output
+e2e/shots/
+e2e/.results/
+playwright-report/

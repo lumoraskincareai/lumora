@@ -49,3 +49,8 @@ export function trendingPosts<T extends PostLike>(posts: T[], limit = 6): T[] {
     })
     .slice(0, limit);
 }
+
+/** The first step not yet ticked, in step order, or null when everything is done (or there are no steps). */
+export function nextStep<T extends { completed: boolean; stepOrder: number }>(routine: { steps: T[] }): T | null {
+  return [...routine.steps].sort((a, b) => a.stepOrder - b.stepOrder).find((s) => !s.completed) ?? null;
+}

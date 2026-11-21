@@ -1,62 +1,51 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { Moon, Sun, Trash2, Check, Plus } from "lucide-react-native";
+import { Moon, Plus, Sun } from "lucide-react-native";
 import React, { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  View,
-  Alert,
-} from "react-native";
-import { Text } from "../../../components/ui/Text";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
-import { Card } from "../../../components/ui/Card";
+import { Text } from "../../../components/ui/Text";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { RoutineCard } from "../../../components/routine/RoutineCard";
+import { ProgressRing } from "../../../components/routine/ProgressRing";
+import { QuotaBadge } from "../../../components/routine/QuotaBadge";
+import { LimitCard } from "../../../components/routine/LimitCard";
+import { RoutineArt } from "../../../components/home/art/RoutineArt";
 import {
   getMyRoutines,
+  getRoutineLimits,
   logRoutineStep,
-  Routine,
   deleteRoutine,
+  Routine,
+  RoutineLimits,
 } from "../../../src/api/routines";
 import { useTheme } from "../../../src/theme/ThemeContext";
 import { iconColors } from "../../../src/theme/iconColors";
+import { preferredTimeOfDay, routineProgress } from "../../../src/lib/homeCopy";
+import { quotaMessage, routineQuota } from "../../../src/lib/premium";
 
-function SectionHeader({
-  label,
-  color,
-  count,
-}: {
-  label: string;
-  color: string;
-  count: number;
-}) {
-  return (
-    <View className="flex-row items-center justify-between mb-2 mt-1">
-      <Text
-        className="text-xs font-bold uppercase tracking-widest"
-        style={{ color }}
-      >
-        {label}
-      </Text>
-      <Text className="text-xs" style={{ color }}>
-        {count} {count === 1 ? "step" : "steps"}
-      </Text>
-    </View>
-  );
-}
+type Period = "morning" | "evening";
 
 export default function RoutineScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const [routines, setRoutines] = useState<Routine[]>([]);
+  const [limits, setLimits] = useState<RoutineLimits | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [period, setPeriod] = useState<Period>(preferredTimeOfDay());
+  const [toDelete, setToDelete] = useState<Routine | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const quota = routineQuota(limits);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const data = await getMyRoutines();
+      const [data, lim] = await Promise.all([getMyRoutines(), getRoutineLimits().catch(() => null)]);
       setRoutines(data);
+      setLimits(lim);
     } catch {
       setRoutines([]);
     } finally {
@@ -70,20 +59,27 @@ export default function RoutineScreen() {
     }, [load]),
   );
 
-  const handleToggle = async (
-    routineId: string,
-    stepId: string,
-    currentlyCompleted: boolean,
-  ) => {
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  // Free accounts at their limit go to the Premium screen instead of the builder.
+  // (The server enforces the limit too, so this is only a shortcut.)
+  const addRoutine = (time?: Period) => {
+    if (quota.atLimit) {
+      router.push("/(main)/premium");
+      return;
+    }
+    router.push({ pathname: "/(main)/routine-builder", params: time ? { time } : {} });
+  };
+
+  const handleToggle = async (routineId: string, stepId: string, currentlyCompleted: boolean) => {
     setRoutines((prev) =>
       prev.map((r) =>
         r.id === routineId
-          ? {
-              ...r,
-              steps: r.steps.map((s) =>
-                s.id === stepId ? { ...s, completed: !currentlyCompleted } : s,
-              ),
-            }
+          ? { ...r, steps: r.steps.map((s) => (s.id === stepId ? { ...s, completed: !currentlyCompleted } : s)) }
           : r,
       ),
     );
@@ -95,216 +91,231 @@ export default function RoutineScreen() {
     }
   };
 
-  const handleDelete = (routineId: string, routineName: string) => {
-    Alert.alert(
-      "Delete routine?",
-      `Are you sure you want to delete "${routineName}"? This can't be undone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteRoutine(routineId);
-              setRoutines((prev) => prev.filter((r) => r.id !== routineId));
-              Toast.show({ type: "success", text1: "Routine deleted" });
-            } catch {
-              Toast.show({ type: "error", text1: "Could not delete routine" });
-            }
-          },
-        },
-      ],
-    );
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await deleteRoutine(toDelete.id);
+      setRoutines((prev) => prev.filter((r) => r.id !== toDelete.id));
+      setLimits((l) => (l ? { ...l, count: Math.max(0, l.count - 1) } : l));
+      Toast.show({ type: "success", text1: "Routine deleted" });
+      setToDelete(null);
+    } catch {
+      Toast.show({ type: "error", text1: "Could not delete routine" });
+    } finally {
+      setDeleting(false);
+    }
   };
 
-  const morningRoutines = routines.filter((r) => r.timeOfDay === "morning");
-  const eveningRoutines = routines.filter((r) => r.timeOfDay === "evening");
-
-  const morningColor = iconColors.morning; // warm coral, fixed regardless of theme — reads as "morning"
-  const eveningColor = iconColors.evening; // cool indigo, fixed — reads as "evening"
-
-  const renderRoutineGroup = (group: Routine[], sectionColor: string) =>
-    group.map((routine) => {
-      const totalSteps = routine.steps.length;
-      const completedSteps = routine.steps.filter((s) => s.completed).length;
-      const allDone = totalSteps > 0 && completedSteps === totalSteps;
-
-      return (
-        <Card
-          key={routine.id}
-          className="p-4 mb-3"
-          style={{ backgroundColor: theme.card, borderColor: theme.border }}
-        >
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="flex-row items-center gap-2 flex-1">
-              <View
-                className="w-8 h-8 rounded-full items-center justify-center"
-                style={{
-                  backgroundColor: allDone ? sectionColor : `${sectionColor}22`,
-                }}
-              >
-                {allDone ? (
-                  <Check size={16} color="#fff" />
-                ) : routine.timeOfDay === "morning" ? (
-                  <Sun size={16} color={sectionColor} />
-                ) : (
-                  <Moon size={16} color={sectionColor} />
-                )}
-              </View>
-              <Text
-                className="text-base font-bold flex-1"
-                style={{ color: theme.foreground }}
-                numberOfLines={1}
-              >
-                {routine.name}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => handleDelete(routine.id, routine.name)}
-              className="p-1 ml-2"
-            >
-              <Trash2 size={16} color={theme.muted} />
-            </Pressable>
-          </View>
-
-          {routine.steps
-            .sort((a, b) => a.stepOrder - b.stepOrder)
-            .map((step, idx) => (
-              <Pressable
-                key={step.id}
-                onPress={() =>
-                  handleToggle(routine.id, step.id, step.completed)
-                }
-                className="flex-row items-center py-2.5"
-                style={{
-                  borderBottomWidth: idx < routine.steps.length - 1 ? 1 : 0,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  className="w-6 h-6 rounded-full items-center justify-center mr-3"
-                  style={{
-                    backgroundColor: step.completed
-                      ? sectionColor
-                      : "transparent",
-                    borderWidth: step.completed ? 0 : 1,
-                    borderColor: theme.border,
-                  }}
-                >
-                  {step.completed ? (
-                    <Check size={13} color="#fff" />
-                  ) : (
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "700",
-                        color: theme.muted,
-                      }}
-                    >
-                      {idx + 1}
-                    </Text>
-                  )}
-                </View>
-                <Text
-                  className="text-sm flex-1"
-                  style={{
-                    color: step.completed ? theme.muted : theme.foreground,
-                    textDecorationLine: step.completed
-                      ? "line-through"
-                      : "none",
-                    fontWeight: step.completed ? "400" : "500",
-                  }}
-                >
-                  {step.productName}
-                </Text>
-              </Pressable>
-            ))}
-        </Card>
-      );
-    });
+  const today = routines.reduce(
+    (sum, r) => {
+      const p = routineProgress(r);
+      return { done: sum.done + p.done, total: sum.total + p.total };
+    },
+    { done: 0, total: 0 },
+  );
+  const inPeriod = routines.filter((r) => r.timeOfDay === period);
+  const countFor = (t: Period) => routines.filter((r) => r.timeOfDay === t).length;
+  const periodColor = period === "morning" ? iconColors.morning : iconColors.evening;
+  const dateText = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.background }}
-      contentContainerStyle={{
-        paddingTop: insets.top + 16,
-        paddingHorizontal: 16,
-        paddingBottom: insets.bottom + 24,
-      }}
-    >
-      <View className="flex-row items-center justify-between mb-1">
-        <Text
-          className="text-2xl font-bold"
-          style={{ color: theme.foreground }}
-        >
-          Today
-        </Text>
-        <Pressable
-          onPress={() => router.push("/(main)/routine-builder")}
-          className="w-9 h-9 rounded-full items-center justify-center"
-          style={{ backgroundColor: theme.primary }}
-        >
-          <Plus size={18} color="#fff" />
-        </Pressable>
-      </View>
-      <Text className="text-sm mb-5" style={{ color: theme.muted }}>
-        {routines.length > 0
-          ? "Tap a step to mark it done."
-          : "Build your first routine to get started."}
-      </Text>
-
-      {loading ? (
-        <View className="items-center py-16">
-          <ActivityIndicator color={theme.primary} />
-        </View>
-      ) : routines.length === 0 ? (
-        <Card
-          className="p-5 items-center"
-          style={{ backgroundColor: theme.card, borderColor: theme.border }}
-        >
-          <Text
-            className="text-sm text-center mb-4"
-            style={{ color: theme.muted }}
-          >
-            You don&apos;t have any routines yet. Start with a simple morning or
-            evening routine.
-          </Text>
-          <Pressable
-            onPress={() => router.push("/(main)/routine-builder")}
-            className="rounded-xl py-3 px-5"
-            style={{ backgroundColor: theme.primary }}
-          >
-            <Text className="text-white font-medium text-sm">
-              Create a routine
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <LinearGradient
+        colors={[theme.primaryLight, theme.background]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 300 }}
+      />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />}
+      >
+        {/* Header */}
+        <View className="flex-row items-center justify-between">
+          <View>
+            <Text accessibilityRole="header" style={{ color: theme.foreground, fontSize: 28, fontWeight: "800" }}>
+              My Routine
             </Text>
+            <Text style={{ color: theme.muted, fontSize: 13.5, marginTop: 2 }}>{dateText}</Text>
+          </View>
+          <Pressable
+            onPress={() => addRoutine()}
+            accessibilityRole="button"
+            accessibilityLabel={quota.atLimit ? "Add routine (limit reached, open Premium)" : "Add routine"}
+            className="items-center justify-center rounded-full"
+            style={{
+              width: 48,
+              height: 48,
+              backgroundColor: theme.primary,
+              shadowColor: theme.primary,
+              shadowOpacity: 0.35,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 5 },
+              elevation: 5,
+            }}
+          >
+            <Plus size={24} color="#fff" strokeWidth={2.5} />
           </Pressable>
-        </Card>
-      ) : (
-        <>
-          {morningRoutines.length > 0 && (
-            <>
-              <SectionHeader
-                label="Morning"
-                color={morningColor}
-                count={morningRoutines.reduce((s, r) => s + r.steps.length, 0)}
-              />
-              {renderRoutineGroup(morningRoutines, morningColor)}
-            </>
-          )}
+        </View>
 
-          {eveningRoutines.length > 0 && (
-            <>
-              <SectionHeader
-                label="Evening"
-                color={eveningColor}
-                count={eveningRoutines.reduce((s, r) => s + r.steps.length, 0)}
-              />
-              {renderRoutineGroup(eveningRoutines, eveningColor)}
-            </>
-          )}
-        </>
-      )}
-    </ScrollView>
+        {quota.badge ? (
+          <View className="flex-row items-center gap-3 -mt-2">
+            <QuotaBadge quota={quota} onPress={() => router.push("/(main)/premium")} />
+            <Text style={{ color: theme.muted, fontSize: 12.5, flex: 1 }}>{quotaMessage(quota)}</Text>
+          </View>
+        ) : null}
+
+        {loading ? (
+          <View className="items-center py-16">
+            <ActivityIndicator color={theme.primary} />
+          </View>
+        ) : routines.length === 0 ? (
+          <View
+            className="items-center"
+            style={{ backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, padding: 24 }}
+          >
+            <RoutineArt green={iconColors.green} />
+            <Text style={{ color: theme.foreground, fontSize: 20, fontWeight: "800", marginTop: 12, textAlign: "center" }}>
+              Build your first routine
+            </Text>
+            <Text style={{ color: theme.muted, fontSize: 13.5, lineHeight: 20, textAlign: "center", marginTop: 6 }}>
+              Pick the products you use, in the order you apply them, and tick them off each day.
+            </Text>
+            <View className="flex-row gap-3 mt-5">
+              <Pressable
+                onPress={() => addRoutine("morning")}
+                accessibilityRole="button"
+                className="flex-row items-center gap-2 rounded-full px-5"
+                style={{ height: 46, backgroundColor: iconColors.morning }}
+              >
+                <Sun size={17} color="#fff" />
+                <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }}>Morning</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => addRoutine("evening")}
+                accessibilityRole="button"
+                className="flex-row items-center gap-2 rounded-full px-5"
+                style={{ height: 46, backgroundColor: iconColors.evening }}
+              >
+                <Moon size={17} color="#fff" />
+                <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }}>Evening</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <>
+            {/* Today's progress */}
+            <LinearGradient
+              colors={[`${theme.primary}26`, theme.card]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ borderRadius: 28, padding: 18, borderWidth: 1, borderColor: theme.border, flexDirection: "row", alignItems: "center" }}
+            >
+              <ProgressRing done={today.done} total={today.total} color={theme.primary} track={`${theme.primary}22`} textColor={theme.foreground} />
+              <View className="flex-1 ml-4">
+                <Text style={{ color: theme.foreground, fontSize: 17, fontWeight: "800" }}>
+                  {today.total > 0 && today.done === today.total ? "Skin day complete!" : "Today's progress"}
+                </Text>
+                <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 3 }}>
+                  {today.total > 0 && today.done === today.total
+                    ? "Every step is done. See you tomorrow."
+                    : `${today.total - today.done} step${today.total - today.done === 1 ? "" : "s"} to go across ${routines.length} routine${routines.length === 1 ? "" : "s"}.`}
+                </Text>
+              </View>
+            </LinearGradient>
+
+            {/* Morning / Evening switch */}
+            <View
+              className="flex-row rounded-full p-1"
+              style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }}
+              accessibilityRole="tablist"
+            >
+              {(["morning", "evening"] as Period[]).map((p) => {
+                const active = period === p;
+                const color = p === "morning" ? iconColors.morning : iconColors.evening;
+                const Icon = p === "morning" ? Sun : Moon;
+                return (
+                  <Pressable
+                    key={p}
+                    onPress={() => setPeriod(p)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${p === "morning" ? "Morning" : "Evening"} routines`}
+                    className="flex-1 flex-row items-center justify-center gap-2 rounded-full"
+                    style={{ height: 42, backgroundColor: active ? color : "transparent" }}
+                  >
+                    <Icon size={16} color={active ? "#fff" : theme.muted} />
+                    <Text style={{ color: active ? "#fff" : theme.muted, fontWeight: "800", fontSize: 13.5 }}>
+                      {p === "morning" ? "Morning" : "Evening"}
+                    </Text>
+                    <View
+                      className="items-center justify-center rounded-full px-1.5"
+                      style={{ minWidth: 20, height: 20, backgroundColor: active ? "rgba(255,255,255,0.3)" : `${color}22` }}
+                    >
+                      <Text style={{ color: active ? "#fff" : color, fontSize: 11, fontWeight: "800" }}>{countFor(p)}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {inPeriod.length === 0 ? (
+              <Pressable
+                onPress={() => addRoutine(period)}
+                accessibilityRole="button"
+                className="items-center rounded-3xl py-8"
+                style={{ borderWidth: 1.5, borderStyle: "dashed", borderColor: `${periodColor}77`, backgroundColor: `${periodColor}0D` }}
+              >
+                <Plus size={26} color={periodColor} />
+                <Text style={{ color: theme.foreground, fontWeight: "800", fontSize: 15, marginTop: 6 }}>
+                  Add a {period} routine
+                </Text>
+                <Text style={{ color: theme.muted, fontSize: 12.5, marginTop: 2 }}>
+                  {quota.atLimit ? "Premium needed for more routines" : "Takes a minute"}
+                </Text>
+              </Pressable>
+            ) : (
+              inPeriod.map((routine) => (
+                <RoutineCard
+                  key={routine.id}
+                  theme={theme}
+                  routine={routine}
+                  onToggle={(stepId, done) => handleToggle(routine.id, stepId, done)}
+                  onDelete={() => setToDelete(routine)}
+                />
+              ))
+            )}
+
+            {quota.atLimit && quota.limit !== null ? (
+              <LimitCard theme={theme} limit={quota.limit} onUpgrade={() => router.push("/(main)/premium")} />
+            ) : inPeriod.length > 0 ? (
+              <Pressable
+                onPress={() => addRoutine(period)}
+                accessibilityRole="button"
+                className="flex-row items-center justify-center gap-2 rounded-full"
+                style={{ height: 50, borderWidth: 1.5, borderStyle: "dashed", borderColor: theme.primary }}
+              >
+                <Plus size={18} color={theme.primary} />
+                <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 14 }}>Add another routine</Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      <ConfirmDialog
+        theme={theme}
+        visible={toDelete !== null}
+        title="Delete routine?"
+        message={toDelete ? `"${toDelete.name}" and its steps will be removed. This can't be undone.` : ""}
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => !deleting && setToDelete(null)}
+      />
+    </View>
   );
 }

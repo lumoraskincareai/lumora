@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Pressable } from "react-native";
 import { useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   Sun,
   Wind,
@@ -11,17 +12,19 @@ import {
   Package,
   ListChecks,
   ChevronRight,
+  Sparkles,
 } from "lucide-react-native";
 import { Text } from "./ui/Text";
+import { BriefArt } from "./home/art/BriefArt";
+import { ProductTile } from "./routine/ProductTile";
 import { useTheme } from "../src/theme/ThemeContext";
 import { iconColors } from "../src/theme/iconColors";
-import type {
-  BriefConditions,
-  BriefTipSource,
-  RecommendationResponse,
-} from "../src/api/recommendations";
+import { aqiLevel, dayPart, humidityLevel, uvLevel, type Level, type Tone } from "../src/lib/briefLook";
+import type { BriefConditions, BriefTipSource, RecommendationResponse } from "../src/api/recommendations";
 
-const TIP_ICONS: Record<BriefTipSource, { Icon: typeof Sun; color: string }> = {
+type IconType = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+const TIP_ICONS: Record<BriefTipSource, { Icon: IconType; color: string }> = {
   uv: { Icon: Sun, color: iconColors.amber },
   air: { Icon: Wind, color: iconColors.purple },
   humidity: { Icon: Droplets, color: iconColors.blue },
@@ -32,69 +35,78 @@ const TIP_ICONS: Record<BriefTipSource, { Icon: typeof Sun; color: string }> = {
   routine: { Icon: ListChecks, color: iconColors.evening },
 };
 
-// Standard category bands, so a raw number reads as meaningful.
-function uvLabel(uv: number) {
-  if (uv >= 11) return "Extreme";
-  if (uv >= 8) return "Very high";
-  if (uv >= 6) return "High";
-  if (uv >= 3) return "Moderate";
-  return "Low";
+const TONE_COLOR: Record<Tone, string> = {
+  good: iconColors.green,
+  ok: iconColors.amber,
+  warn: iconColors.morning,
+  bad: "#DC2626",
+};
+
+interface Stat {
+  key: string;
+  label: string;
+  value: string;
+  Icon: IconType;
+  color: string;
+  level?: Level;
+  hint?: string;
 }
 
-function aqiLabel(aqi: number) {
-  if (aqi > 200) return "Very poor";
-  if (aqi > 150) return "Unhealthy";
-  if (aqi > 100) return "Poor";
-  if (aqi > 50) return "Moderate";
-  return "Good";
+function buildStats(c: BriefConditions): Stat[] {
+  const stats: Stat[] = [];
+  if (c.uvMax != null) {
+    stats.push({ key: "uv", label: "UV peak", value: String(c.uvMax), Icon: Sun, color: iconColors.amber, level: uvLevel(c.uvMax) });
+  }
+  if (c.aqi != null) {
+    stats.push({ key: "air", label: "Air quality", value: `AQI ${c.aqi}`, Icon: Wind, color: iconColors.purple, level: aqiLevel(c.aqi) });
+  }
+  if (c.humidity != null) {
+    stats.push({ key: "hum", label: "Humidity", value: `${c.humidity}%`, Icon: Droplets, color: iconColors.blue, level: humidityLevel(c.humidity) });
+  }
+  if (c.temp != null) {
+    stats.push({
+      key: "temp",
+      label: "Temperature",
+      value: `${c.temp}°C`,
+      Icon: Thermometer,
+      color: iconColors.morning,
+      ...(c.condition ? { hint: c.condition } : {}),
+    });
+  }
+  return stats;
 }
 
-function ConditionStats({ conditions }: { conditions: BriefConditions }) {
-  const { theme } = useTheme();
-  const stats = [
-    conditions.uvMax != null && {
-      label: "UV peak",
-      value: String(conditions.uvMax),
-      hint: uvLabel(conditions.uvMax),
-    },
-    conditions.aqi != null && {
-      label: "Air",
-      value: `AQI ${conditions.aqi}`,
-      hint: aqiLabel(conditions.aqi),
-    },
-    conditions.humidity != null && {
-      label: "Humidity",
-      value: `${conditions.humidity}%`,
-      hint: conditions.temp != null ? `${conditions.temp}°C` : "",
-    },
-  ].filter((s): s is { label: string; value: string; hint: string } => Boolean(s));
-
-  if (!stats.length) return null;
-
+function StatTile({ stat, foreground, muted, card }: { stat: Stat; foreground: string; muted: string; card: string }) {
+  const tone = stat.level ? TONE_COLOR[stat.level.tone] : stat.color;
   return (
-    <View className="flex-row gap-2 mt-3">
-      {stats.map((s) => (
-        <View
-          key={s.label}
-          className="flex-1 rounded-xl px-3 py-2.5"
-          style={{ backgroundColor: theme.primaryLight }}
-        >
-          <Text className="text-[11px]" style={{ color: theme.muted }}>
-            {s.label}
-          </Text>
-          <Text
-            className="text-sm font-semibold my-0.5"
-            style={{ color: theme.foreground }}
-          >
-            {s.value}
-          </Text>
-          {s.hint ? (
-            <Text className="text-[11px]" style={{ color: theme.primary }}>
-              {s.hint}
-            </Text>
-          ) : null}
+    <View
+      style={{
+        width: "48%",
+        flexGrow: 1,
+        borderRadius: 20,
+        padding: 12,
+        backgroundColor: `${stat.color}14`,
+        borderWidth: 1,
+        borderColor: `${stat.color}2E`,
+      }}
+    >
+      <View className="flex-row items-center gap-2">
+        <View className="items-center justify-center rounded-xl" style={{ width: 32, height: 32, backgroundColor: card }}>
+          <stat.Icon size={17} color={stat.color} strokeWidth={2.2} />
         </View>
-      ))}
+        <Text style={{ color: muted, fontSize: 11.5, fontWeight: "700" }}>{stat.label}</Text>
+      </View>
+      <Text style={{ color: foreground, fontSize: 20, fontWeight: "800", marginTop: 8 }}>{stat.value}</Text>
+      {stat.level ? (
+        <View className="flex-row items-center gap-1.5 mt-1">
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone }} />
+          <Text style={{ color: tone, fontSize: 12, fontWeight: "800" }}>{stat.level.label}</Text>
+        </View>
+      ) : stat.hint ? (
+        <Text style={{ color: muted, fontSize: 12, marginTop: 4 }} numberOfLines={1}>
+          {stat.hint}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -104,6 +116,13 @@ export function DailyBrief({ brief }: { brief: RecommendationResponse }) {
   const router = useRouter();
   const { pick } = brief;
   const tips = brief.tips ?? [];
+  const part = dayPart();
+  const night = part === "night";
+  const stats = brief.conditions ? buildStats(brief.conditions) : [];
+  const dateText = new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  const heroText = night ? "#FFFFFF" : theme.foreground;
+  const heroSub = night ? "rgba(255,255,255,0.78)" : theme.muted;
 
   const openPick = () => {
     if (!pick) return;
@@ -113,95 +132,96 @@ export function DailyBrief({ brief }: { brief: RecommendationResponse }) {
 
   return (
     <View>
-      <Text
-        className="text-xs font-medium tracking-wide mb-1.5"
-        style={{ color: theme.primary }}
+      {/* Hero */}
+      <LinearGradient
+        colors={night ? ["#3B3A8C", "#6A68D4"] : [`${iconColors.amber}44`, `${iconColors.morning}22`, theme.card]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, flexDirection: "row", alignItems: "center" }}
       >
-        TODAY&apos;S BRIEF
-      </Text>
-      <Text
-        className="text-lg font-semibold leading-6"
-        style={{ color: theme.foreground }}
-      >
-        {brief.headline}
-      </Text>
-
-      {brief.conditions && <ConditionStats conditions={brief.conditions} />}
-
-      {tips.length > 0 && (
-        <View className="mt-5 gap-4">
-          {tips.map((tip, i) => {
-            const { Icon, color } = TIP_ICONS[tip.source] ?? TIP_ICONS.products;
-            return (
-              <View key={`${tip.source}-${i}`} className="flex-row items-start gap-3">
-                <View
-                  className="w-8 h-8 rounded-full items-center justify-center"
-                  style={{ backgroundColor: `${color}22` }}
-                >
-                  <Icon size={15} color={color} />
-                </View>
-                <View className="flex-1">
-                  <Text
-                    className="text-sm font-medium leading-5"
-                    style={{ color: theme.foreground }}
-                  >
-                    {tip.title}
-                  </Text>
-                  <Text
-                    className="text-[13px] mt-0.5 leading-5"
-                    style={{ color: theme.muted }}
-                  >
-                    {tip.detail}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {pick && (
-        <Pressable
-          onPress={openPick}
-          className="mt-5 rounded-xl p-3.5 flex-row items-center gap-3"
-          style={{ borderWidth: 1, borderColor: theme.border }}
-        >
-          <View className="flex-1">
-            <Text
-              className="text-[11px] font-medium"
-              style={{ color: theme.primary }}
-            >
-              {pick.owned ? "USE WHAT YOU HAVE" : "PRODUCT PICK"}
+        <View className="flex-1 pr-2">
+          <View className="flex-row items-center gap-1.5">
+            <Text style={{ color: night ? "#FFE58A" : theme.primary, fontSize: 11.5, fontWeight: "800", letterSpacing: 1.2 }}>
+              TODAY&apos;S BRIEF
             </Text>
-            <Text
-              className="text-sm font-semibold mt-0.5"
-              style={{ color: theme.foreground }}
-            >
-              {pick.name}
-            </Text>
-            {(pick.brand || pick.price != null) && (
-              <Text className="text-xs mt-0.5" style={{ color: theme.muted }}>
-                {[pick.brand, pick.price != null ? `₹${pick.price}` : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-            )}
-            <Text
-              className="text-[13px] mt-1.5 leading-5"
-              style={{ color: theme.muted }}
-            >
-              {pick.reason}
-            </Text>
+            <Sparkles size={12} color={night ? "#FFE58A" : iconColors.amber} />
           </View>
-          <ChevronRight size={16} color={theme.muted} />
-        </Pressable>
-      )}
+          <Text style={{ color: heroSub, fontSize: 12, marginTop: 2 }}>{dateText}</Text>
+          <Text accessibilityRole="header" style={{ color: heroText, fontSize: 21, fontWeight: "800", lineHeight: 27, marginTop: 8 }}>
+            {brief.headline}
+          </Text>
+        </View>
+        <BriefArt part={part} />
+      </LinearGradient>
 
-      {brief.summary && (
-        <Text className="text-[12px] mt-3 leading-4" style={{ color: theme.muted }}>
-          {brief.summary}
-        </Text>
-      )}
+      <View style={{ padding: 16, gap: 14 }}>
+        {stats.length > 0 ? (
+          <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+            {stats.map((s) => (
+              <StatTile key={s.key} stat={s} foreground={theme.foreground} muted={theme.muted} card={theme.card} />
+            ))}
+          </View>
+        ) : null}
+
+        {tips.map((tip, i) => {
+          const { Icon, color } = TIP_ICONS[tip.source] ?? TIP_ICONS.products;
+          return (
+            <View
+              key={`${tip.source}-${i}`}
+              className="flex-row items-start"
+              style={{ borderRadius: 20, padding: 12, backgroundColor: `${color}12`, borderWidth: 1, borderColor: `${color}26` }}
+            >
+              <View className="items-center justify-center rounded-2xl" style={{ width: 40, height: 40, backgroundColor: `${color}26` }}>
+                <Icon size={20} color={color} strokeWidth={2.2} />
+              </View>
+              <View className="flex-1 ml-3">
+                <Text style={{ color: theme.foreground, fontSize: 14.5, fontWeight: "800", lineHeight: 20 }}>{tip.title}</Text>
+                <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 19, marginTop: 2 }}>{tip.detail}</Text>
+              </View>
+            </View>
+          );
+        })}
+
+        {pick ? (
+          <Pressable onPress={openPick} accessibilityRole="button" accessibilityLabel={`${pick.name}. ${pick.reason}`}>
+            {({ pressed }) => (
+              <LinearGradient
+                colors={[`${iconColors.teal}26`, `${iconColors.teal}0D`]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  borderRadius: 22,
+                  padding: 14,
+                  borderWidth: 1,
+                  borderColor: `${iconColors.teal}40`,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                }}
+              >
+                <ProductTile category={pick.category} size={52} />
+                <View className="flex-1 mx-3">
+                  <Text style={{ color: iconColors.teal, fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>
+                    {pick.owned ? "USE WHAT YOU HAVE" : "PRODUCT PICK"}
+                  </Text>
+                  <Text style={{ color: theme.foreground, fontSize: 15, fontWeight: "800", marginTop: 2 }}>{pick.name}</Text>
+                  {pick.brand || pick.price != null ? (
+                    <Text style={{ color: theme.muted, fontSize: 12, marginTop: 1 }}>
+                      {[pick.brand, pick.price != null ? `₹${pick.price}` : null].filter(Boolean).join(" · ")}
+                    </Text>
+                  ) : null}
+                  <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{pick.reason}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </LinearGradient>
+            )}
+          </Pressable>
+        ) : null}
+
+        {brief.summary ? (
+          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17 }}>{brief.summary}</Text>
+        ) : null}
+      </View>
     </View>
   );
 }

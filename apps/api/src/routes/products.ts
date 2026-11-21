@@ -317,6 +317,45 @@ router.post("/match", requireAuth, async (req, res) => {
   res.json({ readText: [...read.words.keys()].slice(0, 20).join(" "), matches });
 });
 
+// POST /products/import — saves a product found on Open Beauty Facts into our catalog so it can
+// be put in a routine (steps need a catalog product). Body is just `{ barcode }`: the details are
+// looked up here, never taken from the client, so nobody can plant arbitrary catalog rows.
+router.post("/import", requireAuth, async (req, res) => {
+  const code = typeof req.body?.barcode === "string" ? req.body.barcode.trim() : "";
+  if (!/^\d{6,14}$/.test(code)) return res.status(400).json({ error: "That barcode doesn't look right" });
+
+  const existing = await prisma.product.findFirst({ where: { barcode: { in: barcodeVariants(code) } } });
+  if (existing) return res.json(existing);
+
+  let draft: ProductDraft | null;
+  try {
+    draft = await lookupBarcode(code);
+  } catch {
+    return res.status(502).json({ error: "Couldn't reach the product database — try again" });
+  }
+  if (!draft) return res.status(404).json({ error: "We couldn't find this product" });
+
+  try {
+    const product = await prisma.product.create({
+      data: {
+        name: draft.name.slice(0, 200),
+        brand: draft.brand.slice(0, 100) || "Unknown brand",
+        category: draft.category ?? "other",
+        ingredients: draft.ingredients,
+        price: 0, // Open Beauty Facts has no prices; the app already shows 0 as "no price"
+        imageUrl: draft.imageUrl && /^https:\/\//.test(draft.imageUrl) ? draft.imageUrl : null,
+        barcode: code,
+      },
+    });
+    res.status(201).json(product);
+  } catch {
+    // Two people importing the same barcode at once: the unique index rejects the second.
+    const raced = await prisma.product.findFirst({ where: { barcode: { in: barcodeVariants(code) } } });
+    if (raced) return res.json(raced);
+    res.status(500).json({ error: "Couldn't save this product — try again" });
+  }
+});
+
 router.get("/barcode/:code", async (req, res) => {
   const product = await prisma.product.findFirst({
     where: { barcode: { in: barcodeVariants(String(req.params.code)) } },

@@ -158,8 +158,8 @@ export default function TabsLayout() {
           tabBarStyle: {
             borderTopColor: theme.border,
             backgroundColor: theme.card,
-            height: 66 + insets.bottom,
-            paddingBottom: insets.bottom + 6,
+            height: 76 + insets.bottom,
+            paddingBottom: insets.bottom + 10,
             paddingTop: 8,
           },
           tabBarLabelStyle: {

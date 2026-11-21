@@ -80,10 +80,11 @@ Last updated: 2026-11-04. Covers `apps/mobile/`, `apps/api/` and `apps/website/`
 
 - [x] **Settings notification toggles** (2026-10-27): removed the three toggles that did nothing; Settings now explains the one real notification (8 pm streak reminder, pinned to IST)
 - [ ] **Shared routines**: partly built. The `isShared` column exists, but the link is commented out in Explore and there's no screen or route
-- [ ] **Premium**: the flag exists, but there's no way to purchase or upgrade
+- [x] **Routine limit and Premium screen** (2026-11-20): free accounts can have 2 routines (enforced by the API), Premium has no limit; a Premium screen explains it; routine tab, builder and home card redesigned; step ticks reset at midnight
+- [ ] **Premium purchase**: the flag exists and the screen is built, but there is no way to buy. Needs Google Play Billing (for example RevenueCat), a Play Console subscription, a server check of the purchase before it sets `isPremium`, then `PREMIUM_PURCHASE_ENABLED = true`
 - [ ] **Deploying email verification**: the new signup response has no tokens, so app builds released before this change can't sign up against an API that has it. Release the app with the API, and run `prisma migrate deploy` on the hosted database first
 - [ ] **Move the accounts to Lumora**: the EAS project, Neon database and git remote already use `lumoraskincareai`. The Google Cloud project, Firebase project (`google-services.json`), Android OAuth client and the Resend sender are still the old ones ([Google setup](apps/mobile/docs/GOOGLE_SIGN_IN.md))
-- [ ] **Home redesign**: designed in the design artifact (six boards: morning, scrolled, evening, mood check-in, first day, Midnight theme). Not built yet; it needs a daily reset for routine step check-offs (`completedToday` is never reset) and the tab renamed from "Brief" to "Home"
+- [x] **Home redesign** (2026-11-20): scan hero, action tiles, mood check-in, brief, routine card, trending posts; tab renamed to Home; daily reset for routine ticks added. Not built from the design artifact's boards (no week trend, recap card or ingredient of the day yet)
 - [ ] **Onboarding follow-ups**: a "complete your profile" card on Home, clearing skin tone and age once set, and the stored `climateZone` as a brief fallback
 - [ ] **Run the new migration**: `20261105000000_expand_skin_profile` is committed but must be applied (`prisma migrate deploy`) to each database before the API that uses it is deployed
 - [x] **Account deletion** (2026-11-20): Settings → Delete account, `DELETE /users/me`. Still to do: run it once against a throwaway database (the order of deletes is unit-tested only), and add a deletion line to the privacy policy

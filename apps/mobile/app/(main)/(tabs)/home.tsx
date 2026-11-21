@@ -41,8 +41,9 @@ import {
   supportsLocalCheckInPhotos,
 } from "../../../src/lib/localCheckInPhotos";
 import { getBounties, Bounty } from "../../../src/api/bounties";
-import { getMyRoutines, Routine } from "../../../src/api/routines";
+import { getMyRoutines, getRoutineLimits, Routine, RoutineLimits } from "../../../src/api/routines";
 import { trendingPosts } from "../../../src/lib/homeCopy";
+import { routineQuota } from "../../../src/lib/premium";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -76,6 +77,7 @@ export default function HomeScreen() {
   const [bounties, setBounties] = useState<Bounty[]>([]);
   const [bountyPoints, setBountyPoints] = useState(0);
   const [routines, setRoutines] = useState<Routine[]>([]);
+  const [limits, setLimits] = useState<RoutineLimits | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -155,7 +157,9 @@ export default function HomeScreen() {
     };
 
     const loadRoutines = async () => {
-      setRoutines(await getMyRoutines());
+      const [data, lim] = await Promise.all([getMyRoutines(), getRoutineLimits().catch(() => null)]);
+      setRoutines(data);
+      setLimits(lim);
     };
 
     const loadPosts = async () => {
@@ -268,6 +272,17 @@ export default function HomeScreen() {
     }
   };
 
+  const quota = routineQuota(limits);
+
+  // A free account at its limit goes to Premium. The server enforces the limit too.
+  const addRoutine = (time?: "morning" | "evening") => {
+    if (quota.atLimit) {
+      router.push("/(main)/premium");
+      return;
+    }
+    router.push({ pathname: "/(main)/routine-builder", params: time ? { time } : {} });
+  };
+
   const photoHelp = useCloudPhotos
     ? "Add up to 6 progress photos, backed up to your account."
     : "Add up to 6 progress photos, kept only on this device. Go Premium to back them up.";
@@ -304,7 +319,7 @@ export default function HomeScreen() {
           name={user?.name}
           streak={streak}
           weather={weather}
-          onSearch={() => router.push("/(main)/(tabs)/explore")}
+          onSearch={() => router.push("/(main)/product-search")}
           onStreak={() => router.push("/(main)/my-stats")}
         />
 
@@ -355,8 +370,10 @@ export default function HomeScreen() {
         <RoutineBanner
           theme={theme}
           routines={routines}
+          quota={quota}
           onOpen={() => router.push("/(main)/(tabs)/routine")}
-          onCreate={() => router.push("/(main)/routine-builder")}
+          onAdd={addRoutine}
+          onPremium={() => router.push("/(main)/premium")}
         />
 
         <TrendingCommunity
