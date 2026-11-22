@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { categoryKind } from "../src/lib/productCategory";
+import { categoryKind, productKind } from "../src/lib/productCategory";
 
 describe("categoryKind", () => {
   test("recognises the common kinds", () => {
@@ -29,5 +29,26 @@ describe("categoryKind", () => {
     assert.equal(categoryKind(""), "other");
     assert.equal(categoryKind(null), "other");
     assert.equal(categoryKind(undefined), "other");
+  });
+});
+
+describe("hair care, supplements and productKind", () => {
+  test("recognises hair care and supplements", () => {
+    assert.equal(categoryKind("Anti-dandruff shampoo"), "haircare");
+    assert.equal(categoryKind("Argan hair oil"), "haircare");
+    assert.equal(categoryKind("Omega-3 capsules"), "supplement");
+    assert.equal(categoryKind("Vitamin D3 tablets"), "supplement");
+  });
+
+  test("a vitamin C serum or face wash is still skincare", () => {
+    assert.equal(categoryKind("Vitamin C serum"), "serum");
+    assert.equal(categoryKind("Vitamin C face wash"), "cleanser");
+  });
+
+  test("productKind uses the name when the category says nothing", () => {
+    assert.equal(productKind("skincare", "Gentle Face Wash"), "cleanser");
+    assert.equal(productKind(null, "Clinic Plus Shampoo"), "haircare");
+    assert.equal(productKind("serum", "Anything"), "serum");
+    assert.equal(productKind(undefined, undefined), "other");
   });
 });

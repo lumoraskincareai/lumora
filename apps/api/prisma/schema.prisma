@@ -167,6 +167,7 @@ model Routine {
   userId    String
   name      String
   timeOfDay String
+  kind      String        @default("skincare") // skincare | haircare | supplements | other
   isShared  Boolean       @default(false) // opted in to the community Shared Routines list
   createdAt DateTime      @default(now())
   user      User          @relation(fields: [userId], references: [id])

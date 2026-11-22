@@ -28,6 +28,7 @@ router.get("/me", requireAuth, async (req, res) => {
     id: r.id,
     name: r.name,
     timeOfDay: r.timeOfDay,
+    kind: r.kind,
     steps: r.steps.map((s) => ({
       id: s.id,
       productId: s.productId,
@@ -54,7 +55,7 @@ router.get("/limits", requireAuth, async (req, res) => {
 router.post("/", requireAuth, async (req, res) => {
   const parsed = parseRoutineInput(req.body);
   if (!parsed.ok) return res.status(400).json({ error: parsed.error });
-  const { name, timeOfDay, productIds } = parsed.data;
+  const { name, timeOfDay, kind, productIds } = parsed.data;
   const userId = req.userId!;
 
   const found = await prisma.product.count({ where: { id: { in: productIds } } });
@@ -81,6 +82,7 @@ router.post("/", requireAuth, async (req, res) => {
           userId,
           name,
           timeOfDay,
+          kind,
           steps: {
             create: productIds.map((productId, index) => ({ productId, stepOrder: index })),
           },

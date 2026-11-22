@@ -4,6 +4,7 @@ import { Moon, Plus, Sun } from "lucide-react-native";
 import Toast from "react-native-toast-message";
 import { Text } from "./ui/Text";
 import { addRoutineStep, getMyRoutines, Routine } from "../src/api/routines";
+import { ensureOnShelf } from "../src/api/userProducts";
 import type { Palette } from "../src/theme/palettes";
 
 /** Bottom sheet: pick one of your routines to add a product to, or start a new routine with it. */
@@ -35,6 +36,7 @@ export function RoutinePickerSheet({
     setBusyId(routine.id);
     try {
       await addRoutineStep(routine.id, productId);
+      await ensureOnShelf([productId]);
       Toast.show({ type: "success", text1: `Added to ${routine.name}` });
       onClose();
     } catch (err: any) {

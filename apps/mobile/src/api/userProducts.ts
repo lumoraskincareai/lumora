@@ -11,7 +11,7 @@ export interface UserProduct {
   quantityUnit: string | null
   isFinished: boolean
   createdAt: string
-  product: { id: string; name: string; brand: string; category: string } | null
+  product: { id: string; name: string; brand: string; category: string; imageUrl?: string | null } | null
 }
 
 export interface AddUserProductInput {
@@ -39,4 +39,22 @@ export function updateMyProduct(id: string, updates: Partial<{ isFinished: boole
 
 export function removeMyProduct(id: string) {
   return apiFetch(`/user-products/${id}`, { method: 'DELETE' })
+}
+
+/**
+ * Puts each product on the shelf unless it is already there. Best effort: a routine is what the
+ * person asked for, so a failure here must not make that fail.
+ */
+export async function ensureOnShelf(productIds: string[]) {
+  try {
+    const mine = await getMyProducts()
+    const have = new Set(mine.flatMap((up) => (up.product ? [up.product.id] : [])))
+    for (const id of productIds) {
+      if (have.has(id)) continue
+      await addMyProduct({ productId: id })
+      have.add(id)
+    }
+  } catch {
+    // ignore
+  }
 }

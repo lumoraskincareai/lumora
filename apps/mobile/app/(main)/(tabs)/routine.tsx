@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { Text } from "../../../components/ui/Text";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-import { RoutineCard } from "../../../components/routine/RoutineCard";
+import { RoutineCard, type ShelfEntry } from "../../../components/routine/RoutineCard";
+import { ExpirySheet } from "../../../components/routine/ExpirySheet";
 import { ProgressRing } from "../../../components/routine/ProgressRing";
 import { QuotaBadge } from "../../../components/routine/QuotaBadge";
 import { LimitCard } from "../../../components/routine/LimitCard";
@@ -20,6 +21,9 @@ import {
   Routine,
   RoutineLimits,
 } from "../../../src/api/routines";
+import { getMyProducts, updateMyProduct } from "../../../src/api/userProducts";
+import { loadDismissedExpiryPrompts, saveDismissedExpiryPrompts } from "../../../src/lib/expiryPromptStore";
+import { expiryAfterMonths } from "../../../src/lib/shelfNudge";
 import { useTheme } from "../../../src/theme/ThemeContext";
 import { iconColors } from "../../../src/theme/iconColors";
 import { preferredTimeOfDay, routineProgress } from "../../../src/lib/homeCopy";
@@ -38,14 +42,40 @@ export default function RoutineScreen() {
   const [period, setPeriod] = useState<Period>(preferredTimeOfDay());
   const [toDelete, setToDelete] = useState<Routine | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [shelf, setShelf] = useState<Record<string, ShelfEntry>>({});
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [expiryTarget, setExpiryTarget] = useState<{ entry: ShelfEntry; name: string } | null>(null);
+  const [savingExpiry, setSavingExpiry] = useState(false);
 
   const quota = routineQuota(limits);
 
   const load = useCallback(async () => {
     try {
-      const [data, lim] = await Promise.all([getMyRoutines(), getRoutineLimits().catch(() => null)]);
+      const [data, lim, mine, gone] = await Promise.all([
+        getMyRoutines(),
+        getRoutineLimits().catch(() => null),
+        // The shelf only powers nudges, so a failure here just means none are shown.
+        getMyProducts().catch(() => []),
+        loadDismissedExpiryPrompts(),
+      ]);
       setRoutines(data);
       setLimits(lim);
+      setDismissed(gone);
+      // One entry per product; if it is on the shelf twice, the one still in use wins.
+      const byProduct: Record<string, ShelfEntry> = {};
+      for (const up of mine) {
+        if (!up.product) continue;
+        const existing = byProduct[up.product.id];
+        if (existing && !existing.isFinished) continue;
+        byProduct[up.product.id] = {
+          id: up.id,
+          expiresAt: up.expiresAt,
+          quantityTotal: up.quantityTotal,
+          quantityLeft: up.quantityLeft,
+          isFinished: up.isFinished,
+        };
+      }
+      setShelf(byProduct);
     } catch {
       setRoutines([]);
     } finally {
@@ -89,6 +119,33 @@ export default function RoutineScreen() {
       Toast.show({ type: "error", text1: "Could not save — try again" });
       load();
     }
+  };
+
+  const saveExpiry = async (months: number) => {
+    if (!expiryTarget) return;
+    setSavingExpiry(true);
+    try {
+      const expiresAt = expiryAfterMonths(months);
+      await updateMyProduct(expiryTarget.entry.id, { expiresAt });
+      setShelf((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).map(([pid, e]) => [pid, e.id === expiryTarget.entry.id ? { ...e, expiresAt } : e]),
+        ),
+      );
+      setExpiryTarget(null);
+    } catch {
+      Toast.show({ type: "error", text1: "Could not save the date — try again" });
+    } finally {
+      setSavingExpiry(false);
+    }
+  };
+
+  const dismissExpiryPrompt = () => {
+    if (!expiryTarget) return;
+    const next = [...dismissed, expiryTarget.entry.id];
+    setDismissed(next);
+    saveDismissedExpiryPrompts(next);
+    setExpiryTarget(null);
   };
 
   const confirmDelete = async () => {
@@ -279,6 +336,9 @@ export default function RoutineScreen() {
             ) : (
               inPeriod.map((routine) => (
                 <RoutineCard
+                  shelf={shelf}
+                  dismissedPrompts={dismissed}
+                  onAddExpiry={(entry, name) => setExpiryTarget({ entry, name })}
                   key={routine.id}
                   theme={theme}
                   routine={routine}
@@ -315,6 +375,15 @@ export default function RoutineScreen() {
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => !deleting && setToDelete(null)}
+      />
+
+      <ExpirySheet
+        theme={theme}
+        productName={expiryTarget?.name ?? null}
+        busy={savingExpiry}
+        onPick={saveExpiry}
+        onDismissForever={dismissExpiryPrompt}
+        onClose={() => !savingExpiry && setExpiryTarget(null)}
       />
     </View>
   );

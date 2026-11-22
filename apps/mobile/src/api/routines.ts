@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from "./client";
+import type { RoutineKind } from "../lib/routineTemplates";
 
 export interface RoutineStep {
   id: string;
@@ -14,6 +15,8 @@ export interface Routine {
   id: string;
   name: string;
   timeOfDay: "morning" | "evening";
+  /** Added later: missing on older servers, which means skincare. */
+  kind?: RoutineKind;
   steps: RoutineStep[];
 }
 
@@ -31,6 +34,8 @@ export function logRoutineStep(stepId: string, completed: boolean) {
 export interface CreateRoutineInput {
   name: string;
   timeOfDay: "morning" | "evening";
+  /** Older servers ignore this. */
+  kind?: RoutineKind;
   productIds: string[];
 }
 

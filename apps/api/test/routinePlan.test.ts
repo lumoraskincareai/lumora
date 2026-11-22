@@ -62,7 +62,7 @@ describe("parseRoutineInput", () => {
 
   test("accepts a good routine and trims the name", () => {
     const r = parseRoutineInput({ ...ok, name: "  Glow AM  " });
-    assert.deepEqual(r, { ok: true, data: { name: "Glow AM", timeOfDay: "morning", productIds: ["a", "b"] } });
+    assert.deepEqual(r, { ok: true, data: { name: "Glow AM", timeOfDay: "morning", kind: "skincare", productIds: ["a", "b"] } });
   });
 
   test("rejects a missing or blank name, and one that is too long", () => {
@@ -95,6 +95,15 @@ describe("parseRoutineInput", () => {
     const many = Array.from({ length: MAX_ROUTINE_STEPS + 1 }, (_, i) => `p${i}`);
     assert.equal(parseRoutineInput({ ...ok, productIds: many }).ok, false);
     assert.equal(parseRoutineInput({ ...ok, productIds: many.slice(0, MAX_ROUTINE_STEPS) }).ok, true);
+  });
+
+  test("kind defaults to skincare and must be a known one", () => {
+    const r = parseRoutineInput(ok);
+    assert.equal(r.ok && r.data.kind, "skincare");
+    assert.equal(parseRoutineInput({ ...ok, kind: "haircare" }).ok, true);
+    assert.equal(parseRoutineInput({ ...ok, kind: "supplements" }).ok, true);
+    assert.equal(parseRoutineInput({ ...ok, kind: "pets" }).ok, false);
+    assert.equal(parseRoutineInput({ ...ok, kind: 3 }).ok, false);
   });
 
   test("handles a missing body", () => {

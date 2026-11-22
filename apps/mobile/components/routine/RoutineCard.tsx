@@ -1,12 +1,17 @@
 import React from "react";
 import { View, Pressable } from "react-native";
-import { Check, Moon, Sun, Trash2 } from "lucide-react-native";
+import { AlertTriangle, Check, Moon, Sun, Trash2 } from "lucide-react-native";
 import { Text } from "../ui/Text";
 import { ProductTile } from "./ProductTile";
 import type { Routine } from "../../src/api/routines";
 import type { Palette } from "../../src/theme/palettes";
 import { iconColors } from "../../src/theme/iconColors";
 import { routineProgress } from "../../src/lib/homeCopy";
+import { kindLabel } from "../../src/lib/routineTemplates";
+import { shelfNudge, shouldPromptExpiry, type ShelfItemLike } from "../../src/lib/shelfNudge";
+
+/** The shelf record behind a step's product, when the person has it on their shelf. */
+export type ShelfEntry = ShelfItemLike & { id: string };
 
 /** One routine: header with progress, then a tappable row per step. */
 export function RoutineCard({
@@ -14,11 +19,19 @@ export function RoutineCard({
   routine,
   onToggle,
   onDelete,
+  shelf,
+  dismissedPrompts,
+  onAddExpiry,
 }: {
   theme: Palette;
   routine: Routine;
   onToggle: (stepId: string, currentlyCompleted: boolean) => void;
   onDelete: () => void;
+  /** Shelf records by product id. Steps without one show no nudge. */
+  shelf?: Record<string, ShelfEntry>;
+  /** Shelf ids whose "Add expiry date" prompt the person turned off. */
+  dismissedPrompts?: string[];
+  onAddExpiry?: (entry: ShelfEntry, productName: string) => void;
 }) {
   const color = routine.timeOfDay === "morning" ? iconColors.morning : iconColors.evening;
   const Icon = routine.timeOfDay === "morning" ? Sun : Moon;
@@ -48,7 +61,7 @@ export function RoutineCard({
             {routine.name}
           </Text>
           <Text style={{ color: allDone ? color : theme.muted, fontSize: 12.5, fontWeight: allDone ? "700" : "400", marginTop: 1 }}>
-            {allDone ? "All done today" : `${done} of ${total} steps done`}
+            {kindLabel(routine.kind)} · {allDone ? "All done today" : `${done} of ${total} steps done`}
           </Text>
         </View>
         <Pressable
@@ -78,7 +91,7 @@ export function RoutineCard({
             className="flex-row items-center py-2.5"
             style={{ borderBottomWidth: idx < steps.length - 1 ? 1 : 0, borderBottomColor: theme.border }}
           >
-            <ProductTile category={step.productCategory} size={38} done={step.completed} />
+            <ProductTile category={step.productCategory} name={step.productName} size={38} done={step.completed} />
             <View className="flex-1 mx-3">
               <Text
                 numberOfLines={2}
@@ -92,6 +105,34 @@ export function RoutineCard({
                 {step.productName}
               </Text>
               <Text style={{ color: theme.muted, fontSize: 11.5, marginTop: 1 }}>Step {idx + 1}</Text>
+              {(() => {
+                const entry = shelf?.[step.productId];
+                if (!entry) return null;
+                const nudge = shelfNudge(entry);
+                if (nudge) {
+                  const tint = nudge.tone === "danger" ? "#DC2626" : iconColors.amber;
+                  return (
+                    <View className="flex-row items-center gap-1 mt-1">
+                      <AlertTriangle size={12} color={tint} />
+                      <Text style={{ color: tint, fontSize: 12, fontWeight: "700" }}>{nudge.text}</Text>
+                    </View>
+                  );
+                }
+                if (onAddExpiry && shouldPromptExpiry(entry) && !dismissedPrompts?.includes(entry.id)) {
+                  return (
+                    <Pressable
+                      onPress={() => onAddExpiry(entry, step.productName)}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add expiry date for ${step.productName}`}
+                      className="self-start mt-1"
+                    >
+                      <Text style={{ color: theme.primary, fontSize: 12, fontWeight: "700" }}>Add expiry date</Text>
+                    </Pressable>
+                  );
+                }
+                return null;
+              })()}
             </View>
             <View
               className="items-center justify-center rounded-full"

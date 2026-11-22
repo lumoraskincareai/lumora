@@ -1,37 +1,60 @@
 import React from "react";
 import { View } from "react-native";
-import { Droplets, FlaskConical, Layers, Package, Sparkles, Sun, Waves, Wind } from "lucide-react-native";
-import { categoryKind, type CategoryKind } from "../../src/lib/productCategory";
+import { Image } from "expo-image";
+import { productKind, type CategoryKind } from "../../src/lib/productCategory";
 import { iconColors } from "../../src/theme/iconColors";
+import { ProductBottle } from "./ProductBottle";
 
-type IconType = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-
-const LOOK: Record<CategoryKind, { icon: IconType; color: string }> = {
-  cleanser: { icon: Droplets, color: iconColors.teal },
-  serum: { icon: FlaskConical, color: iconColors.purple },
-  moisturiser: { icon: Layers, color: iconColors.pink },
-  sunscreen: { icon: Sun, color: iconColors.amber },
-  treatment: { icon: Sparkles, color: iconColors.blue },
-  mask: { icon: Waves, color: iconColors.green },
-  toner: { icon: Wind, color: iconColors.evening },
-  other: { icon: Package, color: iconColors.morning },
+const COLOR: Record<CategoryKind, string> = {
+  cleanser: iconColors.teal,
+  serum: iconColors.purple,
+  moisturiser: iconColors.pink,
+  sunscreen: iconColors.amber,
+  treatment: iconColors.blue,
+  mask: iconColors.green,
+  toner: iconColors.evening,
+  haircare: iconColors.green,
+  supplement: iconColors.morning,
+  other: iconColors.morning,
 };
 
-/** A small rounded tile with an icon for the product's kind, in that kind's colour. */
-export function ProductTile({ category, size = 40, done = false }: { category?: string | null; size?: number; done?: boolean }) {
-  const { icon: Icon, color } = LOOK[categoryKind(category)];
+/**
+ * A small rounded tile for a product: its photo when it has one, otherwise a little illustration of
+ * its pack (bottle, jar, tube...) in that kind's colour. The kind comes from the category and name.
+ */
+export function ProductTile({
+  category,
+  name,
+  imageUrl,
+  size = 40,
+  done = false,
+}: {
+  category?: string | null;
+  name?: string | null;
+  imageUrl?: string | null;
+  size?: number;
+  done?: boolean;
+}) {
+  const kind = productKind(category, name);
+  const color = COLOR[kind];
   return (
     <View
-      className="items-center justify-center"
+      className="items-center justify-center overflow-hidden"
       style={{
         width: size,
         height: size,
         borderRadius: size * 0.34,
-        backgroundColor: `${color}${done ? "14" : "24"}`,
+        backgroundColor: imageUrl ? "#FFFFFF" : `${color}${done ? "14" : "24"}`,
+        borderWidth: imageUrl ? 1 : 0,
+        borderColor: `${color}33`,
         opacity: done ? 0.7 : 1,
       }}
     >
-      <Icon size={size * 0.5} color={color} strokeWidth={2} />
+      {imageUrl ? (
+        <Image source={{ uri: imageUrl }} style={{ width: "86%", height: "86%" }} contentFit="contain" />
+      ) : (
+        <ProductBottle kind={kind} color={color} size={size * 0.72} />
+      )}
     </View>
   );
 }

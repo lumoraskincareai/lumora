@@ -4,6 +4,10 @@
 /** Free accounts can keep this many routines. Premium accounts have no limit. */
 export const FREE_ROUTINE_LIMIT = 2;
 
+/** What a routine is for. Older app builds don't send one, which means skincare. */
+export const ROUTINE_KINDS = ["skincare", "haircare", "supplements", "other"] as const;
+export type RoutineKind = (typeof ROUTINE_KINDS)[number];
+
 export const MAX_ROUTINE_NAME = 60;
 export const MAX_ROUTINE_STEPS = 15;
 
@@ -39,6 +43,7 @@ export function nextStepOrder(existing: { stepOrder: number }[]): number {
 export interface RoutineInput {
   name: string;
   timeOfDay: "morning" | "evening";
+  kind: RoutineKind;
   productIds: string[];
 }
 
@@ -55,6 +60,14 @@ export function parseRoutineInput(body: unknown): { ok: true; data: RoutineInput
     return { ok: false, error: "timeOfDay must be morning or evening" };
   }
 
+  let kind: RoutineKind = "skincare";
+  if (b.kind !== undefined && b.kind !== null) {
+    if (!ROUTINE_KINDS.includes(b.kind as RoutineKind)) {
+      return { ok: false, error: "kind must be skincare, haircare, supplements or other" };
+    }
+    kind = b.kind as RoutineKind;
+  }
+
   if (!Array.isArray(b.productIds) || b.productIds.length === 0) {
     return { ok: false, error: "Add at least one product" };
   }
@@ -67,5 +80,5 @@ export function parseRoutineInput(body: unknown): { ok: true; data: RoutineInput
     return { ok: false, error: `A routine can have at most ${MAX_ROUTINE_STEPS} steps` };
   }
 
-  return { ok: true, data: { name, timeOfDay: b.timeOfDay, productIds } };
+  return { ok: true, data: { name, timeOfDay: b.timeOfDay, kind, productIds } };
 }
