@@ -16,6 +16,9 @@ import { getProducts, Product } from '../../src/api/products'
 import { addMyProduct } from '../../src/api/userProducts'
 import { submitReview } from '../../src/api/reviews'
 import { useScanStore } from '../../src/store/useScanStore'
+import { SizeFields } from '../../components/shelf/SizeFields'
+import { PurchaseFields } from '../../components/shelf/PurchaseFields'
+import { DEFAULT_CURRENCY, type Unit } from '../../src/lib/shelfDetails'
 
 const categoryOptions = [
   { label: 'Cleanser', icon: Droplet },
@@ -50,7 +53,11 @@ export default function AddMyProductScreen() {
 
   // Shared fields
   const [quantityTotal, setQuantityTotal] = useState('')
-  const [quantityUnit, setQuantityUnit] = useState<'ml' | 'g' | 'uses'>('ml')
+  const [quantityUnit, setQuantityUnit] = useState<Unit>('ml')
+  const [price, setPrice] = useState('')
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY)
+  const [place, setPlace] = useState('')
+  const [boughtAt, setBoughtAt] = useState<string | null>(null)
   const [hasOpened, setHasOpened] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
@@ -91,6 +98,10 @@ export default function AddMyProductScreen() {
         openedAt: hasOpened ? new Date().toISOString() : undefined,
         quantityTotal: quantityTotal ? Number(quantityTotal) : undefined,
         quantityUnit: quantityTotal ? quantityUnit : undefined,
+        purchasePrice: price ? Number(price) : undefined,
+        purchaseCurrency: price ? currency : undefined,
+        purchasedAt: boughtAt ?? undefined,
+        purchasedFrom: place.trim() || undefined,
       })
 
       if (rating > 0 && mode === 'catalog' && selectedProduct) {
@@ -330,48 +341,19 @@ export default function AddMyProductScreen() {
           </Card>
         )}
 
-        {/* Quantity */}
-        <Card className="p-4 mb-4" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-          <View className="flex-row items-center gap-2 mb-1">
-            <Layers size={15} color={theme.primary} />
-            <Text className="text-sm font-semibold" style={{ color: theme.foreground }}>
-              Quantity
-            </Text>
-            <Text className="text-xs" style={{ color: theme.muted }}>(optional)</Text>
-          </View>
-          <Text className="text-xs mb-3" style={{ color: theme.muted }}>
-            Helps us estimate when you&apos;ll run out.
-          </Text>
-          <View className="flex-row gap-2">
-            <TextInput
-              className="flex-1 rounded-xl px-3.5 py-3 text-sm"
-              style={{ borderWidth: 1, borderColor: theme.border, backgroundColor: theme.background, color: theme.foreground }}
-              placeholder="e.g. 50"
-              placeholderTextColor={theme.muted}
-              value={quantityTotal}
-              onChangeText={setQuantityTotal}
-              keyboardType="numeric"
-            />
-            <View className="flex-row gap-1.5">
-              {(['ml', 'g', 'uses'] as const).map((unit) => (
-                <Pressable
-                  key={unit}
-                  onPress={() => setQuantityUnit(unit)}
-                  className="px-3 py-3 rounded-xl items-center justify-center"
-                  style={{
-                    backgroundColor: quantityUnit === unit ? theme.primaryLight : theme.background,
-                    borderWidth: 1,
-                    borderColor: quantityUnit === unit ? theme.primary : theme.border,
-                  }}
-                >
-                  <Text className="text-xs font-medium" style={{ color: quantityUnit === unit ? theme.primary : theme.muted }}>
-                    {unit}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </Card>
+        <SizeFields theme={theme} total={quantityTotal} unit={quantityUnit} onTotal={setQuantityTotal} onUnit={setQuantityUnit} />
+
+        <PurchaseFields
+          theme={theme}
+          price={price}
+          currency={currency}
+          place={place}
+          boughtAt={boughtAt}
+          onPrice={setPrice}
+          onCurrency={setCurrency}
+          onPlace={setPlace}
+          onBoughtAt={setBoughtAt}
+        />
 
         {/* Opened toggle */}
         <Card className="p-4" style={{ backgroundColor: theme.card, borderColor: theme.border }}>

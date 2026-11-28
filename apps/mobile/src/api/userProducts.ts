@@ -10,6 +10,11 @@ export interface UserProduct {
   quantityLeft: number | null
   quantityUnit: string | null
   isFinished: boolean
+  /** Added later: missing on older servers. */
+  purchasePrice?: number | null
+  purchaseCurrency?: string | null
+  purchasedAt?: string | null
+  purchasedFrom?: string | null
   createdAt: string
   product: { id: string; name: string; brand: string; category: string; imageUrl?: string | null } | null
 }
@@ -23,6 +28,10 @@ export interface AddUserProductInput {
   expiresAt?: string
   quantityTotal?: number
   quantityUnit?: string
+  purchasePrice?: number
+  purchaseCurrency?: string
+  purchasedAt?: string
+  purchasedFrom?: string
 }
 
 export function getMyProducts() {
@@ -33,7 +42,21 @@ export function addMyProduct(data: AddUserProductInput) {
   return apiFetch<UserProduct>('/user-products', { method: 'POST', body: JSON.stringify(data) })
 }
 
-export function updateMyProduct(id: string, updates: Partial<{ isFinished: boolean; quantityLeft: number; expiresAt: string | null }>) {
+/** Any detail of a shelf item. A field left out is unchanged; null clears it. */
+export interface UpdateUserProductInput {
+  isFinished: boolean
+  openedAt: string | null
+  expiresAt: string | null
+  quantityTotal: number | null
+  quantityUnit: string | null
+  quantityLeft: number | null
+  purchasePrice: number | null
+  purchaseCurrency: string | null
+  purchasedAt: string | null
+  purchasedFrom: string | null
+}
+
+export function updateMyProduct(id: string, updates: Partial<UpdateUserProductInput>) {
   return apiFetch<UserProduct>(`/user-products/${id}`, { method: 'PATCH', body: JSON.stringify(updates) })
 }
 

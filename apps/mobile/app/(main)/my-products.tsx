@@ -2,32 +2,19 @@ import React, { useState, useCallback } from "react";
 import { View, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { Text } from "../../components/ui/Text";
 import { useRouter, useFocusEffect } from "expo-router";
-import {
-  ChevronLeft,
-  Plus,
-  Check,
-  Trash2,
-  PackageOpen,
-  PackageCheck,
-  Droplet,
-} from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Plus, Check, Trash2, PackageOpen, PackageCheck, Wallet } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { Card } from "../../components/ui/Card";
+import { ProductTile } from "../../components/routine/ProductTile";
 import { useTheme } from "../../src/theme/ThemeContext";
-import {
-  getMyProducts,
-  updateMyProduct,
-  removeMyProduct,
-  UserProduct,
-} from "../../src/api/userProducts";
+import { getMyProducts, updateMyProduct, removeMyProduct, UserProduct } from "../../src/api/userProducts";
+import { formatMoney, formatDate, percentLeft, purchaseLine, spendSummary } from "../../src/lib/shelfDetails";
 
 function daysAgo(dateStr: string) {
-  const days = Math.floor(
-    (Date.now() - new Date(dateStr).getTime()) / 86400000,
-  );
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
+  const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
   return `${days} days ago`;
 }
 
@@ -42,8 +29,7 @@ export default function MyProductsScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getMyProducts();
-      setItems(data);
+      setItems(await getMyProducts());
     } catch {
       setItems([]);
     } finally {
@@ -58,11 +44,7 @@ export default function MyProductsScreen() {
   );
 
   const toggleFinished = async (item: UserProduct) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === item.id ? { ...i, isFinished: !i.isFinished } : i,
-      ),
-    );
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, isFinished: !i.isFinished } : i)));
     try {
       await updateMyProduct(item.id, { isFinished: !item.isFinished });
     } catch {
@@ -83,20 +65,74 @@ export default function MyProductsScreen() {
 
   const activeItems = items.filter((i) => !i.isFinished);
   const finishedItems = items.filter((i) => i.isFinished);
+  const spend = spendSummary(items);
+
+  const row = (item: UserProduct, finished: boolean) => {
+    const name = item.product?.name || item.customName || "Product";
+    const brand = item.product?.brand || item.customBrand || "Custom";
+    const pct = percentLeft(item.quantityTotal, item.quantityLeft);
+    const line = purchaseLine(item);
+    const bought = formatDate(item.purchasedAt);
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => router.push({ pathname: "/my-product/[id]", params: { id: item.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, open details`}
+        style={{ opacity: finished ? 0.65 : 1 }}
+      >
+        <Card className="p-3 mb-2 flex-row items-center" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
+          <ProductTile category={item.product?.category} name={name} imageUrl={item.product?.imageUrl ?? null} size={48} />
+          <View className="flex-1 mx-3">
+            <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>
+              {brand}
+            </Text>
+            <Text
+              numberOfLines={2}
+              style={{
+                color: finished ? theme.muted : theme.foreground,
+                fontSize: 14,
+                fontWeight: "700",
+                textDecorationLine: finished ? "line-through" : "none",
+              }}
+            >
+              {name}
+            </Text>
+            {line ? (
+              <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>
+                {line}
+              </Text>
+            ) : null}
+            {!finished && (item.openedAt || bought) ? (
+              <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12, marginTop: 1 }}>
+                {item.openedAt ? `Opened ${daysAgo(item.openedAt)}` : `Bought ${bought}`}
+                {pct != null ? ` · ${pct}% left` : ""}
+              </Text>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => toggleFinished(item)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={finished ? "Mark as in use" : "Mark as finished"}
+            className="w-8 h-8 rounded-full items-center justify-center mr-1"
+            style={finished ? { backgroundColor: theme.primary } : { borderWidth: 1, borderColor: theme.border }}
+          >
+            <Check size={14} color={finished ? "#fff" : theme.muted} />
+          </Pressable>
+          <Pressable onPress={() => handleRemove(item.id)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Remove" className="p-1">
+            <Trash2 size={16} color={theme.muted} />
+          </Pressable>
+          <ChevronRight size={16} color={theme.muted} />
+        </Card>
+      </Pressable>
+    );
+  };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.background,
-        paddingTop: insets.top,
-      }}
-    >
+    <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top }}>
       <View className="px-4 pt-4 pb-2 flex-row items-center justify-between">
-        <Pressable
-          onPress={() => router.back()}
-          className="flex-row items-center gap-1"
-        >
+        <Pressable onPress={() => router.back()} className="flex-row items-center gap-1">
           <ChevronLeft size={18} color={theme.muted} />
           <Text className="text-sm" style={{ color: theme.muted }}>
             Back
@@ -104,6 +140,8 @@ export default function MyProductsScreen() {
         </Pressable>
         <Pressable
           onPress={() => router.push("/(main)/add-my-product")}
+          accessibilityRole="button"
+          accessibilityLabel="Add a product"
           className="w-9 h-9 rounded-full items-center justify-center"
           style={{ backgroundColor: theme.primary }}
         >
@@ -113,65 +151,59 @@ export default function MyProductsScreen() {
 
       <View className="px-4 pb-2">
         <View className="flex-row items-center gap-2 mb-1">
-          <View
-            className="w-9 h-9 rounded-full items-center justify-center"
-            style={{ backgroundColor: theme.primaryLight }}
-          >
+          <View className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: theme.primaryLight }}>
             <PackageOpen size={18} color={theme.primary} />
           </View>
-          <Text
-            className="text-2xl font-bold"
-            style={{ color: theme.foreground }}
-          >
+          <Text className="text-2xl font-bold" style={{ color: theme.foreground }}>
             My Products
           </Text>
         </View>
         <Text className="text-sm mt-1" style={{ color: theme.muted }}>
-          Track what&apos;s currently in your routine.
+          What you own, what you paid and how much is left.
         </Text>
 
         <View className="flex-row gap-3 mt-4 mb-2">
-          <Card
-            className="flex-1 items-center py-3"
-            style={{ backgroundColor: theme.card, borderColor: theme.border }}
-          >
+          <Card className="flex-1 items-center py-3" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <View className="flex-row items-center gap-1.5 mb-1">
               <PackageOpen size={14} color={theme.primary} />
-              <Text
-                className="text-lg font-bold"
-                style={{ color: theme.foreground }}
-              >
+              <Text className="text-lg font-bold" style={{ color: theme.foreground }}>
                 {activeItems.length}
               </Text>
             </View>
-            <Text
-              className="text-[13px] uppercase"
-              style={{ color: theme.muted }}
-            >
+            <Text className="text-[13px] uppercase" style={{ color: theme.muted }}>
               In use
             </Text>
           </Card>
-          <Card
-            className="flex-1 items-center py-3"
-            style={{ backgroundColor: theme.card, borderColor: theme.border }}
-          >
+          <Card className="flex-1 items-center py-3" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <View className="flex-row items-center gap-1.5 mb-1">
               <PackageCheck size={14} color={theme.muted} />
-              <Text
-                className="text-lg font-bold"
-                style={{ color: theme.foreground }}
-              >
+              <Text className="text-lg font-bold" style={{ color: theme.foreground }}>
                 {finishedItems.length}
               </Text>
             </View>
-            <Text
-              className="text-[13px] uppercase"
-              style={{ color: theme.muted }}
-            >
+            <Text className="text-[13px] uppercase" style={{ color: theme.muted }}>
               Finished
             </Text>
           </Card>
+          {spend[0] ? (
+            <Card className="flex-1 items-center py-3" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
+              <View className="flex-row items-center gap-1.5 mb-1">
+                <Wallet size={14} color={theme.primary} />
+                <Text numberOfLines={1} className="text-lg font-bold" style={{ color: theme.foreground }}>
+                  {formatMoney(spend[0].total, spend[0].currency)}
+                </Text>
+              </View>
+              <Text className="text-[13px] uppercase" style={{ color: theme.muted }}>
+                Spent
+              </Text>
+            </Card>
+          ) : null}
         </View>
+        {spend.length > 1 ? (
+          <Text style={{ color: theme.muted, fontSize: 12 }}>
+            Also {spend.slice(1).map((s) => formatMoney(s.total, s.currency)).join(", ")} in other currencies.
+          </Text>
+        ) : null}
       </View>
 
       {loading ? (
@@ -180,26 +212,14 @@ export default function MyProductsScreen() {
         </View>
       ) : items.length === 0 ? (
         <View className="px-4">
-          <Card
-            className="p-6 items-center"
-            style={{ backgroundColor: theme.card, borderColor: theme.border }}
-          >
-            <View
-              className="w-16 h-16 rounded-2xl items-center justify-center mb-4"
-              style={{ backgroundColor: theme.primaryLight }}
-            >
+          <Card className="p-6 items-center" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
+            <View className="w-16 h-16 rounded-2xl items-center justify-center mb-4" style={{ backgroundColor: theme.primaryLight }}>
               <PackageOpen size={28} color={theme.primary} />
             </View>
-            <Text
-              className="text-sm font-semibold text-center mb-1"
-              style={{ color: theme.foreground }}
-            >
+            <Text className="text-sm font-semibold text-center mb-1" style={{ color: theme.foreground }}>
               Your shelf is empty
             </Text>
-            <Text
-              className="text-sm text-center mb-4"
-              style={{ color: theme.muted }}
-            >
+            <Text className="text-sm text-center mb-4" style={{ color: theme.muted }}>
               Add the products you&apos;re currently using to start tracking them.
             </Text>
             <Pressable
@@ -208,139 +228,27 @@ export default function MyProductsScreen() {
               style={{ backgroundColor: theme.primary }}
             >
               <Plus size={16} color="#fff" />
-              <Text className="text-white font-medium text-sm">
-                Add a product
-              </Text>
+              <Text className="text-white font-medium text-sm">Add a product</Text>
             </Pressable>
           </Card>
         </View>
       ) : (
-        <ScrollView
-          className="px-4"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        >
+        <ScrollView className="px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
           {activeItems.length > 0 && (
             <>
-              <Text
-                className="text-xs font-bold uppercase tracking-wide mb-2"
-                style={{ color: theme.primary }}
-              >
+              <Text className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: theme.primary }}>
                 In Use
               </Text>
-              {activeItems.map((item) => (
-                <Card
-                  key={item.id}
-                  className="p-3 mb-2 flex-row items-center"
-                  style={{
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                  }}
-                >
-                  <View
-                    className="w-9 h-9 rounded-xl items-center justify-center mr-3"
-                    style={{ backgroundColor: theme.primaryLight }}
-                  >
-                    <Droplet size={16} color={theme.primary} />
-                  </View>
-                  <View className="flex-1">
-                    <Text
-                      className="text-[14px] uppercase"
-                      style={{ color: theme.muted }}
-                    >
-                      {item.product?.brand || item.customBrand || "Custom"}
-                    </Text>
-                    <Text
-                      className="text-sm font-medium"
-                      style={{ color: theme.foreground }}
-                    >
-                      {item.product?.name || item.customName}
-                    </Text>
-                    {item.openedAt && (
-                      <Text
-                        className="text-xs mt-0.5"
-                        style={{ color: theme.muted }}
-                      >
-                        Opened {daysAgo(item.openedAt)}
-                        {item.quantityTotal
-                          ? ` · ${item.quantityTotal}${item.quantityUnit}`
-                          : ""}
-                      </Text>
-                    )}
-                  </View>
-                  <Pressable
-                    onPress={() => toggleFinished(item)}
-                    className="w-8 h-8 rounded-full items-center justify-center mr-1"
-                    style={{ borderWidth: 1, borderColor: theme.border }}
-                  >
-                    <Check size={14} color={theme.muted} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleRemove(item.id)}
-                    className="p-1"
-                  >
-                    <Trash2 size={16} color={theme.muted} />
-                  </Pressable>
-                </Card>
-              ))}
+              {activeItems.map((item) => row(item, false))}
             </>
           )}
 
           {finishedItems.length > 0 && (
             <>
-              <Text
-                className="text-xs font-bold uppercase tracking-wide mb-2 mt-4"
-                style={{ color: theme.muted }}
-              >
+              <Text className="text-xs font-bold uppercase tracking-wide mb-2 mt-4" style={{ color: theme.muted }}>
                 Finished
               </Text>
-              {finishedItems.map((item) => (
-                <Card
-                  key={item.id}
-                  className="p-3 mb-2 flex-row items-center"
-                  style={{
-                    backgroundColor: theme.card,
-                    borderColor: theme.border,
-                    opacity: 0.6,
-                  }}
-                >
-                  <View
-                    className="w-9 h-9 rounded-xl items-center justify-center mr-3"
-                    style={{ backgroundColor: theme.background }}
-                  >
-                    <Droplet size={16} color={theme.muted} />
-                  </View>
-                  <View className="flex-1">
-                    <Text
-                      className="text-[14px] uppercase"
-                      style={{ color: theme.muted }}
-                    >
-                      {item.product?.brand || item.customBrand || "Custom"}
-                    </Text>
-                    <Text
-                      className="text-sm font-medium"
-                      style={{
-                        color: theme.muted,
-                        textDecorationLine: "line-through",
-                      }}
-                    >
-                      {item.product?.name || item.customName}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => toggleFinished(item)}
-                    className="w-8 h-8 rounded-full items-center justify-center mr-1"
-                    style={{ backgroundColor: theme.primary }}
-                  >
-                    <Check size={14} color="#fff" />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleRemove(item.id)}
-                    className="p-1"
-                  >
-                    <Trash2 size={16} color={theme.muted} />
-                  </Pressable>
-                </Card>
-              ))}
+              {finishedItems.map((item) => row(item, true))}
             </>
           )}
         </ScrollView>

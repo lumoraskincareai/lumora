@@ -198,6 +198,10 @@ model UserProduct {
   quantityUnit   String?   // "ml" | "g" | "uses"
   quantityLeft   Float?    // current estimated remaining amount
   isFinished     Boolean   @default(false)
+  purchasePrice    Float?    // what the person paid, in purchaseCurrency
+  purchaseCurrency String?   // ISO code, e.g. "INR"
+  purchasedAt      DateTime?
+  purchasedFrom    String?   // store or website, free text
   createdAt      DateTime  @default(now())
 }
 
