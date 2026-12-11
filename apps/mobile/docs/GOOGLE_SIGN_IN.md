@@ -23,7 +23,8 @@ Android is the part people miss. If no Android client matches the installed buil
 
 | Build | Where the SHA-1 comes from | SHA-1 |
 | --- | --- | --- |
-| EAS builds (development, preview, production) | `eas credentials -p android` → default keystore | `5E:A0:42:F6:02:63:75:10:E3:E7:EF:1D:B4:0C:86:3B:09:EE:D2:DF` |
+| EAS builds (development, preview, production) on the `lumoraskincareai` account | `eas credentials -p android` → default keystore | `7F:90:C0:EE:14:D2:14:6A:1C:CE:3E:63:3B:0C:CA:37:F1:37:BD:67` |
+| EAS builds from the previous EAS account (retired) | — | `5E:A0:42:F6:02:63:75:10:E3:E7:EF:1D:B4:0C:86:3B:09:EE:D2:DF` |
 | Local `npx expo run:android` | `keytool -list -v -keystore android/app/debug.keystore -storepass android` | register if you build locally |
 | Google Play | Play Console → Setup → App signing → *App signing key certificate* | add after the first Play upload |
 
