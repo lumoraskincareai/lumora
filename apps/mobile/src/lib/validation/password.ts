@@ -27,21 +27,6 @@ export function byteLength(value: string): number {
   return bytes
 }
 
-export type PasswordStrength = 'empty' | 'weak' | 'fair' | 'strong'
-
-/** A rough guide for the meter. The real checks are passwordRules and the server. */
-export function passwordStrength(password: string): PasswordStrength {
-  if (!password) return 'empty'
-  const met = passwordRules.filter((rule) => rule.test(password)).length
-  if (met < passwordRules.length) return 'weak'
-
-  let variety = 0
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) variety++
-  if (/[^A-Za-z0-9]/.test(password)) variety++
-  if (password.length >= 12) variety++
-  return variety >= 2 ? 'strong' : 'fair'
-}
-
 export const passwordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)

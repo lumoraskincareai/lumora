@@ -10,7 +10,7 @@ A skincare companion app built with **Expo (SDK 54)** and **expo-router**. Lumor
 
 | Area | What it does |
 | --- | --- |
-| **Auth** | Email/password login and signup with an emailed verification code, a password strength checklist, Google sign-in, forgot/reset password by emailed code; tokens stored in `expo-secure-store` |
+| **Auth** | Email/password login and signup with an emailed verification code, an inline password requirements hint, Google sign-in, forgot/reset password by emailed code; tokens stored in `expo-secure-store` |
 | **Onboarding** | One question per screen: skin type (or a quiz), sensitivity, ranked concerns, sensitivities and avoid-list, optional safety answers, skin tone, age, goals and budget. Resumable, and editable per section from the Profile tab |
 | **Daily brief** (`home`) | Rule-based "Today's brief" from UV, air quality, humidity, scans, check-ins and your shelf; mood check-in with optional photo; streak tracking |
 | **Journal** | Check-in history with photos and notes. Free tier keeps photos on the device; premium uploads them |
