@@ -2,7 +2,8 @@
 // table is cleared by hand, children before parents, and the User row goes last. Run it inside
 // prisma.$transaction so a failure leaves the account fully intact.
 //
-// Returns the URLs of files the person uploaded (check-in photos, post images, face scans), so the
+// Returns the URLs of files the person uploaded (check-in photos, post images, face scans, profile
+// photo), so the
 // caller can delete them from storage after the transaction commits. Only files under their own
 // posts/{userId}/ folder are returned (see ownedFiles).
 
@@ -24,7 +25,7 @@ export interface AccountTx {
   bountyCompletion: { deleteMany: Op };
   faceScan: { findMany: Op; deleteMany: Op };
   skinProfile: { deleteMany: Op };
-  user: { delete: Op };
+  user: { findUnique: Op; delete: Op };
 }
 
 /**
@@ -48,16 +49,18 @@ export async function deleteAccountData(tx: AccountTx, userId: string): Promise<
   const mine = { where: { userId } };
 
   // Files first, while the rows that point at them still exist.
-  const [posts, checkIns, scans] = await Promise.all([
+  const [posts, checkIns, scans, me] = await Promise.all([
     tx.post.findMany({ where: { userId }, select: { images: true } }),
     tx.checkIn.findMany({ where: { userId }, select: { images: true } }),
     tx.faceScan.findMany({ where: { userId }, select: { imageUrl: true } }),
+    tx.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } }),
   ]);
   const files = ownedFiles(
     [
       ...(posts as { images: string[] }[]).flatMap((p) => p.images),
       ...(checkIns as { images: string[] }[]).flatMap((c) => c.images),
       ...(scans as { imageUrl: string }[]).map((s) => s.imageUrl),
+      (me as { avatarUrl: string | null } | null)?.avatarUrl ?? "",
     ].filter(Boolean),
     userId,
   );

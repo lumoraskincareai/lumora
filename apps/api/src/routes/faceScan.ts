@@ -10,7 +10,7 @@
 // are precise per-spot boxes, the heuristic's are coarser whole-region
 // boxes (see getHeuristicDetections) — so the results screen always has
 // something to draw on the photo, not just aggregate scores.
-// Stores the photo (same Supabase bucket as post images) and the
+// Stores the photo (same bucket as post images, see lib/storage.ts) and the
 // resulting scores, tagged with which analyzer produced them.
 // GET /face-scan/latest — the most recent scan for the caller.
 
@@ -19,7 +19,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/requireAuth";
-import { uploadImageToSupabase } from "../lib/supabase";
+import { storePublicImage } from "../lib/storage";
 import {
   analyzeFaceImage,
   DEFAULT_PREVIEW_ASPECT,
@@ -93,7 +93,7 @@ router.post(
         source = "heuristic";
       }
 
-      const imageUrl = await uploadImageToSupabase(face, "image/jpeg", req.userId);
+      const imageUrl = await storePublicImage(face, req.userId);
 
       const scan = await prisma.faceScan.create({
         data: {

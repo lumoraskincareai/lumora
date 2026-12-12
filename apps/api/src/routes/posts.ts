@@ -1,8 +1,10 @@
 import express from "express";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/requireAuth";
-import { deleteImagesFromSupabase } from "../lib/supabase";
+import { deleteStoredImages } from "../lib/storage";
+import { ownedFiles } from "../lib/deleteAccount";
 import { awardBounty } from "../lib/bounties";
+import { publicAvatarUrl } from "../lib/avatar";
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ const categories = [
   "Challenges",
 ];
 
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 4;
 
 router.get("/", requireAuth, async (req, res) => {
   const { category } = req.query;
@@ -23,7 +25,7 @@ router.get("/", requireAuth, async (req, res) => {
     where: category && category !== "All" ? { category: String(category) } : {},
     orderBy: { createdAt: "desc" },
     include: {
-      user: { select: { name: true } },
+      user: { select: { name: true, avatarUrl: true } },
       postLikes: { where: { userId: req.userId! }, select: { id: true } },
       bookmarks: { where: { userId: req.userId! }, select: { id: true } }, // ADDED
       _count: { select: { postLikes: true, comments: true } },
@@ -46,6 +48,7 @@ router.get("/", requireAuth, async (req, res) => {
       bookmarkedByMe: p.bookmarks.length > 0, // ADDED
       createdAt: p.createdAt,
       authorName: p.user.name,
+      authorAvatarUrl: publicAvatarUrl(p.user.avatarUrl, p.userId),
     })),
   );
 });
@@ -57,7 +60,7 @@ router.get("/mine/all", requireAuth, async (req, res) => {
     where: { userId: req.userId! },
     orderBy: { createdAt: "desc" },
     include: {
-      user: { select: { name: true } },
+      user: { select: { name: true, avatarUrl: true } },
       postLikes: { where: { userId: req.userId! }, select: { id: true } },
       bookmarks: { where: { userId: req.userId! }, select: { id: true } }, // ADDED
       _count: { select: { postLikes: true, comments: true } },
@@ -79,6 +82,7 @@ router.get("/mine/all", requireAuth, async (req, res) => {
       bookmarkedByMe: p.bookmarks.length > 0, // ADDED
       createdAt: p.createdAt,
       authorName: p.user.name,
+      authorAvatarUrl: publicAvatarUrl(p.user.avatarUrl, p.userId),
     })),
   );
 });
@@ -89,7 +93,7 @@ router.get("/bookmarked/all", requireAuth, async (req, res) => {
     where: { bookmarks: { some: { userId: req.userId! } } },
     orderBy: { createdAt: "desc" },
     include: {
-      user: { select: { name: true } },
+      user: { select: { name: true, avatarUrl: true } },
       postLikes: { where: { userId: req.userId! }, select: { id: true } },
       bookmarks: { where: { userId: req.userId! }, select: { id: true } },
       _count: { select: { postLikes: true, comments: true } },
@@ -111,6 +115,7 @@ router.get("/bookmarked/all", requireAuth, async (req, res) => {
       bookmarkedByMe: p.bookmarks.length > 0,
       createdAt: p.createdAt,
       authorName: p.user.name,
+      authorAvatarUrl: publicAvatarUrl(p.user.avatarUrl, p.userId),
     })),
   );
 });
@@ -119,7 +124,7 @@ router.get("/:id", requireAuth, async (req, res) => {
   const post = await prisma.post.findUnique({
     where: { id: String(req.params.id) },
     include: {
-      user: { select: { name: true } },
+      user: { select: { name: true, avatarUrl: true } },
       postLikes: { where: { userId: req.userId! }, select: { id: true } },
       bookmarks: { where: { userId: req.userId! }, select: { id: true } }, // ADDED
       _count: { select: { postLikes: true, comments: true } },
@@ -141,6 +146,7 @@ router.get("/:id", requireAuth, async (req, res) => {
     bookmarkedByMe: post.bookmarks.length > 0, // ADDED
     createdAt: post.createdAt,
     authorName: post.user.name,
+    authorAvatarUrl: publicAvatarUrl(post.user.avatarUrl, post.userId),
   });
 });
 
@@ -156,13 +162,16 @@ router.post("/", requireAuth, async (req, res) => {
       content: content.trim(),
       category: categories.includes(category) ? category : "General",
       tags: Array.isArray(tags) ? tags : [],
+      // Only the author's own uploads (from POST /uploads/images), so a post can't point at,
+      // and later delete, someone else's file.
       images: Array.isArray(images)
-        ? images
-            .filter((u: unknown) => typeof u === "string")
-            .slice(0, MAX_IMAGES)
+        ? ownedFiles(
+            images.filter((u: unknown): u is string => typeof u === "string"),
+            req.userId!,
+          ).slice(0, MAX_IMAGES)
         : [],
     },
-    include: { user: { select: { name: true } } },
+    include: { user: { select: { name: true, avatarUrl: true } } },
   });
 
   await awardBounty(req.userId!, "community_post");
@@ -181,6 +190,7 @@ router.post("/", requireAuth, async (req, res) => {
     bookmarkedByMe: false, // ADDED
     createdAt: post.createdAt,
     authorName: post.user.name,
+    authorAvatarUrl: publicAvatarUrl(post.user.avatarUrl, post.userId),
   });
 });
 
@@ -198,10 +208,10 @@ router.delete("/:id", requireAuth, async (req, res) => {
       .json({ error: "You can only delete your own posts" });
   }
 
-  // Clean up Supabase Storage first — if this fails we still proceed
-  // with deleting the post itself (see comment in
-  // deleteImagesFromSupabase for why).
-  await deleteImagesFromSupabase(post.images);
+  // Clean up storage first — a failure there is logged, not thrown, so the
+  // post is still deleted. Older posts may list files that aren't the
+  // author's, so only their own are removed.
+  await deleteStoredImages(ownedFiles(post.images, post.userId));
 
   // Requires onDelete: Cascade on Comment.post, PostLike.post,
   // Bookmark.post, and Report.post in schema.prisma, otherwise this
@@ -291,7 +301,7 @@ router.get("/:id/comments", requireAuth, async (req, res) => {
   const comments = await prisma.comment.findMany({
     where: { postId: String(req.params.id) },
     orderBy: { createdAt: "asc" },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
 
   res.json(
@@ -302,6 +312,7 @@ router.get("/:id/comments", requireAuth, async (req, res) => {
       createdAt: c.createdAt,
       authorId: c.isAnonymous ? null : c.userId,
       authorName: c.isAnonymous ? "Anonymous" : c.user.name,
+      authorAvatarUrl: c.isAnonymous ? null : publicAvatarUrl(c.user.avatarUrl, c.userId),
     })),
   );
 });
@@ -319,7 +330,7 @@ router.post("/:id/comments", requireAuth, async (req, res) => {
       parentCommentId: parentCommentId || null,
       isAnonymous: Boolean(isAnonymous),
     },
-    include: { user: { select: { id: true, name: true } } },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
   });
   res.status(201).json({
     id: comment.id,
@@ -328,6 +339,7 @@ router.post("/:id/comments", requireAuth, async (req, res) => {
     createdAt: comment.createdAt,
     authorId: comment.isAnonymous ? null : comment.userId,
     authorName: comment.isAnonymous ? "Anonymous" : comment.user.name,
+    authorAvatarUrl: comment.isAnonymous ? null : publicAvatarUrl(comment.user.avatarUrl, comment.userId),
   });
 });
 

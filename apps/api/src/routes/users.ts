@@ -4,19 +4,73 @@ import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/requireAuth";
 import { isAdminEmail } from "../middleware/requireAdmin";
 import { deleteAccountData } from "../lib/deleteAccount";
-import { deleteImagesFromSupabase } from "../lib/supabase";
+import multer from "multer";
+import { deleteStoredImages, storePublicImage, StorageNotConfiguredError } from "../lib/storage";
+import { compressImage, InvalidImageError } from "../lib/imageCompress";
+import { AVATAR_SIZE, publicAvatarUrl } from "../lib/avatar";
 
 const router = express.Router();
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      cb(new Error("Only image files are allowed"));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 router.get("/me", requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.userId! },
-    select: { id: true, name: true, email: true, createdAt: true, isPremium: true, passwordHash: true },
+    select: { id: true, name: true, email: true, createdAt: true, isPremium: true, passwordHash: true, avatarUrl: true },
   });
   if (!user) return res.status(404).json({ error: "User not found" });
   // Never send the hash itself. The app only needs to know whether to ask for a password.
-  const { passwordHash, ...publicUser } = user;
-  res.json({ ...publicUser, hasPassword: Boolean(passwordHash), isAdmin: isAdminEmail(user.email) });
+  const { passwordHash, avatarUrl, ...publicUser } = user;
+  res.json({
+    ...publicUser,
+    avatarUrl: publicAvatarUrl(avatarUrl, user.id),
+    hasPassword: Boolean(passwordHash),
+    isAdmin: isAdminEmail(user.email),
+  });
+});
+
+// POST /users/me/avatar — multipart, field "avatar". Replaces the profile photo and returns
+// { avatarUrl }. The old photo is deleted after the new one is saved.
+router.post("/me/avatar", requireAuth, avatarUpload.single("avatar"), async (req, res) => {
+  const userId = req.userId!;
+  if (!req.file) return res.status(400).json({ error: "Choose a photo to upload" });
+
+  let avatarUrl: string;
+  try {
+    avatarUrl = await storePublicImage(await compressImage(req.file.buffer, AVATAR_SIZE), userId, "avatar-");
+  } catch (err) {
+    if (err instanceof InvalidImageError) return res.status(400).json({ error: err.message });
+    if (err instanceof StorageNotConfiguredError) return res.status(503).json({ error: err.message });
+    console.error("[users] avatar upload failed:", err);
+    return res.status(500).json({ error: "Could not upload your photo" });
+  }
+
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } });
+  await prisma.user.update({ where: { id: userId }, data: { avatarUrl } });
+  const old = publicAvatarUrl(before?.avatarUrl, userId);
+  if (old) await deleteStoredImages([old]);
+
+  res.json({ avatarUrl });
+});
+
+// DELETE /users/me/avatar — removes the profile photo; the app falls back to initials.
+router.delete("/me/avatar", requireAuth, async (req, res) => {
+  const userId = req.userId!;
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } });
+  await prisma.user.update({ where: { id: userId }, data: { avatarUrl: null } });
+  const old = publicAvatarUrl(before?.avatarUrl, userId);
+  if (old) await deleteStoredImages([old]);
+  res.json({ avatarUrl: null });
 });
 
 router.patch("/me", requireAuth, async (req, res) => {
@@ -77,7 +131,7 @@ router.delete("/me", requireAuth, async (req, res) => {
   }
 
   // The account is gone either way, so a storage failure must not fail the request.
-  await deleteImagesFromSupabase(files).catch((err) =>
+  await deleteStoredImages(files).catch((err) =>
     console.error("[users] Could not delete uploaded files:", err),
   );
 
@@ -99,7 +153,7 @@ router.post("/push-token", requireAuth, async (req, res) => {
 router.get('/:id/public', requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: String(req.params.id) },
-    select: { id: true, name: true, createdAt: true },
+    select: { id: true, name: true, createdAt: true, avatarUrl: true },
   })
   if (!user) return res.status(404).json({ error: 'User not found' })
 
@@ -108,7 +162,14 @@ router.get('/:id/public', requireAuth, async (req, res) => {
     prisma.review.count({ where: { userId: user.id } }),
   ])
 
-  res.json({ id: user.id, name: user.name, memberSince: user.createdAt, postCount, reviewCount })
+  res.json({
+    id: user.id,
+    name: user.name,
+    avatarUrl: publicAvatarUrl(user.avatarUrl, user.id),
+    memberSince: user.createdAt,
+    postCount,
+    reviewCount,
+  })
 })
 
 export default router;

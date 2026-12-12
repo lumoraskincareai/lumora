@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { randomInt } from "crypto";
 import { OAuth2Client } from "google-auth-library";
 import { prisma } from "../lib/prisma";
+import { publicAvatarUrl } from "../lib/avatar";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../lib/mailer";
 import {
   VERIFY_CODE_TTL_MS,
@@ -165,7 +166,7 @@ router.post("/verify-email", async (req, res) => {
   res.json({
     accessToken,
     refreshToken,
-    user: { id: verified.id, email: verified.email, name: verified.name, isPremium: verified.isPremium, avatarUrl: verified.avatarUrl },
+    user: { id: verified.id, email: verified.email, name: verified.name, isPremium: verified.isPremium, avatarUrl: publicAvatarUrl(verified.avatarUrl, verified.id) },
   });
 });
 
@@ -226,7 +227,7 @@ router.post("/login", async (req, res) => {
   res.json({
     accessToken,
     refreshToken,
-    user: { id: user.id, email: user.email, name: user.name, isPremium: user.isPremium, avatarUrl: user.avatarUrl },
+    user: { id: user.id, email: user.email, name: user.name, isPremium: user.isPremium, avatarUrl: publicAvatarUrl(user.avatarUrl, user.id) },
   });
 });
 
@@ -303,7 +304,7 @@ router.post("/google", async (req, res) => {
     accessToken,
     refreshToken,
     isNewUser,
-    user: { id: user.id, email: user.email, name: user.name, isPremium: user.isPremium, avatarUrl: user.avatarUrl },
+    user: { id: user.id, email: user.email, name: user.name, isPremium: user.isPremium, avatarUrl: publicAvatarUrl(user.avatarUrl, user.id) },
   });
 });
 
@@ -411,7 +412,7 @@ router.post("/reset-password", async (req, res) => {
   res.json({
     accessToken,
     refreshToken,
-    user: { id: updated.id, email: updated.email, name: updated.name, isPremium: updated.isPremium, avatarUrl: updated.avatarUrl },
+    user: { id: updated.id, email: updated.email, name: updated.name, isPremium: updated.isPremium, avatarUrl: publicAvatarUrl(updated.avatarUrl, updated.id) },
   });
 });
 

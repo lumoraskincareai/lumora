@@ -4,10 +4,10 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { deleteAccountData, ownedFiles, type AccountTx } from "../src/lib/deleteAccount";
 
-const bucket = "https://x.supabase.co/storage/v1/object/public/post-images";
+const bucket = "https://pub-abc.r2.dev";
 const mine = (name: string) => `${bucket}/posts/u1/${name}`;
 
-function fakeTx(data: { posts?: string[][]; checkIns?: string[][]; scans?: string[]; comments?: string[] } = {}) {
+function fakeTx(data: { posts?: string[][]; checkIns?: string[][]; scans?: string[]; comments?: string[]; avatarUrl?: string | null } = {}) {
   const log: string[] = [];
   const calls: Record<string, any[]> = {};
   const op = (table: string, name: string, result: unknown = { count: 0 }) => async (args: unknown) => {
@@ -36,7 +36,7 @@ function fakeTx(data: { posts?: string[][]; checkIns?: string[][]; scans?: strin
     bountyCompletion: del("bountyCompletion"),
     faceScan: { findMany: op("faceScan", "findMany", (data.scans ?? []).map((imageUrl) => ({ imageUrl }))), deleteMany: op("faceScan", "deleteMany") },
     skinProfile: del("skinProfile"),
-    user: { delete: op("user", "delete") },
+    user: { findUnique: op("user", "findUnique", { avatarUrl: data.avatarUrl ?? null }), delete: op("user", "delete") },
   };
   return { tx, log, calls };
 }
@@ -89,9 +89,15 @@ describe("deleteAccountData", () => {
       posts: [[mine("p1.jpg"), mine("p2.jpg")]],
       checkIns: [[mine("c1.jpg")], []],
       scans: [mine("scan1.jpg")],
+      avatarUrl: mine("avatar-1.jpg"),
     });
     const files = await deleteAccountData(tx, "u1");
-    assert.deepEqual(files.sort(), [mine("c1.jpg"), mine("p1.jpg"), mine("p2.jpg"), mine("scan1.jpg")]);
+    assert.deepEqual(files.sort(), [mine("avatar-1.jpg"), mine("c1.jpg"), mine("p1.jpg"), mine("p2.jpg"), mine("scan1.jpg")]);
+  });
+
+  test("skips a Google profile picture, which isn't ours to delete", async () => {
+    const { tx } = fakeTx({ avatarUrl: "https://lh3.googleusercontent.com/a/abc" });
+    assert.deepEqual(await deleteAccountData(tx, "u1"), []);
   });
 
   test("never returns a file that belongs to someone else, even if listed on this user's post", async () => {

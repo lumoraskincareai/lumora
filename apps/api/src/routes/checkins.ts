@@ -2,7 +2,8 @@ import express from "express";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/requireAuth";
 import { awardBounty } from "../lib/bounties";
-import { deleteImagesFromSupabase } from "../lib/supabase";
+import { deleteStoredImages } from "../lib/storage";
+import { ownedFiles } from "../lib/deleteAccount";
 
 const router = express.Router();
 
@@ -100,7 +101,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
   }
 
   await prisma.checkIn.delete({ where: { id } });
-  await deleteImagesFromSupabase(checkIn.images);
+  await deleteStoredImages(ownedFiles(checkIn.images, checkIn.userId));
   res.json({ success: true });
 });
 

@@ -14,7 +14,7 @@ Lumora is a skincare companion for people who are tired of generic advice. It le
 2. **AI supplies data, rules decide.** When Gemini identifies a product it only returns the name and ingredient list; the verdict and match % are still computed by rules. All AI output is validated and clamped before it is used.
 3. **No AI keys in the app.** Every AI call happens on the API.
 
-**Stack:** Expo SDK 54 / React Native 0.81 / expo-router 6 / NativeWind / zustand (app) · Express 5 / Prisma 6 / Neon Postgres (API) · Supabase Storage (images) · Resend (email) · Open-Meteo and Open Beauty Facts (free data) · Render (API hosting) · EAS (builds, OTA updates) · static HTML site on Netlify.
+**Stack:** Expo SDK 54 / React Native 0.81 / expo-router 6 / NativeWind / zustand (app) · Express 5 / Prisma 6 / Neon Postgres (API) · Cloudflare R2 (images) · Resend (email) · Open-Meteo and Open Beauty Facts (free data) · Render (API hosting) · EAS (builds, OTA updates) · static HTML site on Netlify.
 
 ---
 
@@ -74,7 +74,7 @@ Lumora is a skincare companion for people who are tired of generic advice. It le
 ### AI face scan ✅
 - **User value:** scores for dark circles, dark spots, acne, dryness, oiliness and dullness, with markers on the photo.
 - **Screens:** `(main)/face-scan`, `(main)/face-scan-results`. **Endpoints:** `POST /face-scan/analyze`, `GET /face-scan/latest`. **Logic:** `lib/geminiVision.ts`, `lib/faceAnalysis.ts`, `lib/skinConcerns.ts`.
-- **How it works:** the selfie is taken against an oval guide. The server crops the photo to what the oval showed (using the phone's preview aspect), tries Gemini (primary model, then an optional fallback model, with retries and early stop on daily quota), and clamps and validates everything it returns: scores 0–100, boxes 0–1000, capped text. A score of 40+ counts as "detected". The crop is stored in Supabase Storage.
+- **How it works:** the selfie is taken against an oval guide. The server crops the photo to what the oval showed (using the phone's preview aspect), tries Gemini (primary model, then an optional fallback model, with retries and early stop on daily quota), and clamps and validates everything it returns: scores 0–100, boxes 0–1000, capped text. A score of 40+ counts as "detected". The crop is stored in Cloudflare R2.
 - **Fallback:** without a key or quota, an offline pixel-heuristic analysis runs instead; each scan is tagged `ai` or `heuristic`.
 - **Deliberate limit:** the Gemini prompt receives **no profile** and is told never to guess age, habits or lifestyle.
 - **Tests:** `test/geminiVision.test.ts`, `test/faceAnalysis.test.ts`.

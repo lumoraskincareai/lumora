@@ -1,7 +1,8 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
+import multer from "multer";
 import cors from "cors";
 import authRouter from "./routes/auth";
 import skinProfileRouter from "./routes/skinProfile";
@@ -49,6 +50,23 @@ app.use('/uploads', uploadsRouter)
 app.use('/bounties', bountiesRouter)
 app.use('/face-scan', faceScanRouter)
 app.use('/admin', adminRouter)
+
+// Upload errors (too large, too many files, not an image) reach here before a route runs, so
+// answer them in the app's { error } shape. Everything else keeps Express's default handling.
+const uploadErrors: ErrorRequestHandler = (err, _req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    const error =
+      err.code === "LIMIT_FILE_SIZE" ? "That photo is too large (8 MB max)"
+      : err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE" ? "Too many photos"
+      : "Could not read that upload";
+    return res.status(400).json({ error });
+  }
+  if (err instanceof Error && err.message === "Only image files are allowed") {
+    return res.status(400).json({ error: err.message });
+  }
+  next(err);
+};
+app.use(uploadErrors);
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {

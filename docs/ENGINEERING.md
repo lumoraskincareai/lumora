@@ -22,7 +22,7 @@ How the product is built, why, and what we've learned. How to run things is in t
 │ src/jobs/     node-cron streak reminder (Expo push)        │
 └───────┬───────────────┬───────────────┬────────────────────┘
    Prisma 6        Open-Meteo,      Gemini (optional),
-   Neon Postgres   Open Beauty      Supabase Storage,
+   Neon Postgres   Open Beauty      Cloudflare R2,
                    Facts            Resend (optional)
 ```
 

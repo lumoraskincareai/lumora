@@ -17,7 +17,7 @@ Prisma skills live in `.agents/skills/`, with thin wrappers in the repo root's `
 | --- | --- |
 | `src/index.ts` | App setup, router mounts, starts the cron job |
 | `src/routes/<resource>.ts` | One `express.Router()` per resource, default export, mounted in `index.ts` |
-| `src/lib/` | Business logic and external clients (rules, Gemini, Open-Meteo, Supabase, mailer) |
+| `src/lib/` | Business logic and external clients (rules, Gemini, Open-Meteo, R2 storage, mailer) |
 | `src/middleware/` | `requireAuth` (sets `req.userId`), `requireAdmin` (`ADMIN_EMAILS` allowlist) |
 | `src/jobs/` | `node-cron` jobs |
 | `prisma/schema.prisma`, `prisma/migrations/` | Schema and migration history |

@@ -15,6 +15,7 @@ Last updated: 2026-11-04. Covers `apps/mobile/`, `apps/api/` and `apps/website/`
 - [x] The profile now drives more: typed avoid-ingredients and retinoid safety warnings reach the verdict, daily brief, and suggestion filters; goals and ranked concerns choose the brief's pick; fair skin gets earlier UV warnings; the web-suggestions cache refreshes when the profile changes
 - [x] Monthly budget on the skin profile
 - [x] Edit profile and public user profiles
+- [x] **Profile photo** (2026-12-12): upload from the gallery or camera on Edit profile, change or remove it. Shown on posts, comments, the feed and profile pages; initials otherwise. Stored in R2 at 512 px. Google account pictures are never shown publicly
 - [x] Sessions stay alive: the app refreshes the 15-minute access token automatically (`POST /auth/refresh`) and logs out with a message only when the refresh token is invalid
 - [x] `isPremium` flag on users
 
@@ -47,7 +48,7 @@ Last updated: 2026-11-04. Covers `apps/mobile/`, `apps/api/` and `apps/website/`
 
 ### Community
 - [x] Feed with categories
-- [x] Posts with images (Supabase Storage)
+- [x] Posts with up to 4 images (Cloudflare R2, compressed on the server)
 - [x] Likes, bookmarks, comments (including anonymous comments)
 - [x] Reporting posts and deleting your own posts
 - [x] My posts, bookmarked posts

@@ -36,7 +36,8 @@ Put these in `.env`. Everything except the database and JWT secrets is optional,
 | `GOOGLE_WEB_CLIENT_ID` | Verifying Google ID tokens. Must equal the app's `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google sign-in fails |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Password-reset and email-verification emails. `EMAIL_FROM` must be on a domain verified in Resend (e.g. `Lumora <hello@getlumora.site>`) | The code is logged to the console (reset and verification); without `EMAIL_FROM`, sends from `onboarding@resend.dev` (delivers only to the Resend account owner) |
 | `EMAIL_REPLY_TO` | Reply-to address on those emails (e.g. the Zoho inbox `hello@getlumora.site`) | No reply-to |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET_NAME` | Image uploads | Uploads fail |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2 credentials for image storage ([setup](docs/R2_SETUP.md)) | Photo uploads return 503; the rest of the API works |
+| `R2_PUBLIC_BUCKET`, `R2_PUBLIC_BASE_URL` | Public bucket for post, check-in, face-scan and avatar photos, and its public URL (r2.dev or custom domain, no trailing slash) | Same as above |
 | `GEMINI_API_KEY` | Face-scan analysis and "from the web" product suggestions | Heuristic face analysis; no web suggestions |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_SEARCH_MODEL` | Model overrides (free-tier quota is per model) | Built-in defaults |
 | `OPENWEATHER_API_KEY` | `GET /weather/current` | That endpoint fails, so the Home screen's temperature/condition widget stays empty; the daily brief itself uses Open-Meteo, which needs no key |
@@ -47,7 +48,7 @@ Put these in `.env`. Everything except the database and JWT secrets is optional,
 | Mount | What it does |
 | --- | --- |
 | `/auth` | signup (emails a verification code), verify-email, resend-verification, login, Google, token refresh, forgot/reset password |
-| `/users` | me, update me, public profile, push token |
+| `/users` | me, update me, profile photo (`POST`/`DELETE /users/me/avatar`), public profile, push token |
 | `/skin-profile` | validated onboarding profile (POST), per-section edits (PATCH), budget, completeness on read |
 | `/products` | catalog, barcode lookup, popular, verdict with match %, photo-scan match, AI identify (`POST /products/identify`) |
 | `/user-products` | the user's shelf |
@@ -56,7 +57,7 @@ Put these in `.env`. Everything except the database and JWT secrets is optional,
 | `/recommendations` | daily brief, scan-based suggestions, feedback |
 | `/routines`, `/routine-steps` | routines and step logging |
 | `/posts` | community feed, likes, bookmarks, reports, comments |
-| `/uploads` | image upload to Supabase Storage |
+| `/uploads` | image upload: compressed with sharp, stored in Cloudflare R2 |
 | `/face-scan` | selfie analysis and latest scan |
 | `/bounties` | bounty list and completion |
 | `/ingredients` | glossary |

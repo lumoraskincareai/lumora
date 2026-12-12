@@ -1,18 +1,15 @@
 // src/routes/uploads.ts
 //
 // POST /uploads/images — accepts up to 6 images (multipart/form-data,
-// field name "images"), uploads each to R2, returns their public URLs.
-//
-// Install: npm install multer && npm install -D @types/multer
-//
-// Wire into your app entry (e.g. src/index.ts or src/app.ts):
-//   import uploadsRouter from "./routes/uploads";
-//   app.use("/uploads", uploadsRouter);
+// field name "images"), compresses each (see lib/imageCompress.ts), stores
+// it in R2 and returns the public URLs.
+// Posts allow 4 of them; check-ins allow 6.
 
 import { Router } from "express";
 import multer from "multer";
 import { requireAuth } from "../middleware/requireAuth";
-import { uploadImageToSupabase } from "../lib/supabase";
+import { compressImage, InvalidImageError } from "../lib/imageCompress";
+import { storePublicImage, StorageNotConfiguredError } from "../lib/storage";
 
 const router = Router();
 
@@ -44,13 +41,20 @@ router.post(
 
     try {
       const urls = await Promise.all(
-        files.map((file) =>
-          uploadImageToSupabase(file.buffer, file.mimetype, req.userId),
+        files.map(async (file) =>
+          storePublicImage(await compressImage(file.buffer), req.userId),
         ),
       );
       res.json({ urls });
     } catch (err) {
-      console.error("[uploads] Supabase upload failed:", err);
+      if (err instanceof InvalidImageError) {
+        return res.status(400).json({ error: err.message });
+      }
+      if (err instanceof StorageNotConfiguredError) {
+        console.error("[uploads] R2 env vars are missing");
+        return res.status(503).json({ error: err.message });
+      }
+      console.error("[uploads] upload failed:", err);
       res.status(500).json({ error: "Could not upload images" });
     }
   },
