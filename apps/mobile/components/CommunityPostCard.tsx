@@ -79,7 +79,7 @@ export function CommunityPostCard({
         accessibilityLabel={`Open post by ${post.authorName}`}
       >
         <View className="flex-row items-center gap-2.5 mb-3">
-          <Avatar name={post.authorName} size={38} />
+          <Avatar name={post.authorName} uri={post.authorAvatarUrl} size={38} />
           <View className="flex-1">
             <Text
               className="text-sm font-semibold"

@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // Free-tier check-in photos never leave the device: they're copied into
 // permanent app storage and indexed in AsyncStorage by check-in id, instead
-// of being uploaded to Supabase. Premium users skip this module entirely and
+// of being uploaded to cloud storage. Premium users skip this module entirely and
 // go through src/api/uploads.ts instead. Not supported on web (no durable
 // native filesystem) — callers should keep free-tier users on the upload
 // path there.

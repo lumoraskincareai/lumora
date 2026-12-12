@@ -605,6 +605,7 @@ export default function CommunityScreen() {
                   uris={imageUris}
                   onChange={setImageUris}
                   theme={theme}
+                  max={4}
                 />
 
                 <Text

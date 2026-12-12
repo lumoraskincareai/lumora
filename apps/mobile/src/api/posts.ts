@@ -15,6 +15,8 @@ export interface Post {
   bookmarkedByMe: boolean; // ADDED
   createdAt: string;
   authorName: string;
+  /** The author's uploaded profile photo, or null for initials. Missing on older servers. */
+  authorAvatarUrl?: string | null;
 }
 export interface Comment {
   id: string;
@@ -23,6 +25,8 @@ export interface Comment {
   createdAt: string;
   authorId: string | null;
   authorName: string;
+  /** Null for anonymous comments and authors without a photo. Missing on older servers. */
+  authorAvatarUrl?: string | null;
 }
 
 export function getMyPosts() {

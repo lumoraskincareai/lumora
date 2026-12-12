@@ -45,10 +45,10 @@ export function CommentThread({ comment, allComments, depth, onReply }: Props) {
             <Pressable
               onPress={() => router.push(`/(main)/user/${comment.authorId}`)}
             >
-              <Avatar name={comment.authorName} size={26} />
+              <Avatar name={comment.authorName} uri={comment.authorAvatarUrl} size={26} />
             </Pressable>
           ) : (
-            <Avatar name={comment.authorName} size={26} />
+            <Avatar name={comment.authorName} uri={comment.authorAvatarUrl} size={26} />
           )}
           <View className="flex-1">
             <View className="flex-row items-center gap-1.5">

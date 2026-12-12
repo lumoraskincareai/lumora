@@ -22,6 +22,7 @@ import {
   CheckIn,
 } from "../../../src/api/checkins";
 import { useTheme } from "../../../src/theme/ThemeContext";
+import { Image } from "expo-image";
 
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "../../../components/ui/Text";
@@ -165,7 +166,13 @@ export default function ProfileScreen() {
       loadHistory();
       loadPoints();
       getMyProfile()
-        .then((me) => setIsAdmin(Boolean(me.isAdmin)))
+        .then((me) => {
+          setIsAdmin(Boolean(me.isAdmin));
+          // Keeps the photo in step with other devices; older servers don't send the field.
+          if (me.avatarUrl !== undefined && me.avatarUrl !== useAuthStore.getState().user?.avatarUrl) {
+            void useAuthStore.getState().updateUser({ avatarUrl: me.avatarUrl });
+          }
+        })
         .catch(() => {});
     }, [loadProfile, loadStreak, loadHistory, loadPoints]),
   );
@@ -216,9 +223,18 @@ export default function ProfileScreen() {
             backgroundColor: theme.primaryLight,
             borderWidth: 1,
             borderColor: theme.primary,
+            overflow: "hidden",
           }}
         >
-          {user?.name ? (
+          {user?.avatarUrl ? (
+            <Image
+              source={{ uri: user.avatarUrl }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              accessibilityLabel="Your profile photo"
+            />
+          ) : user?.name ? (
             <Text
               className="text-2xl font-bold"
               style={{ color: theme.primary }}

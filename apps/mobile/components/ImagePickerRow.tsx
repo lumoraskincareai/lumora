@@ -3,7 +3,7 @@ import { View, Image, Pressable, ScrollView, Alert } from "react-native";
 import { Text } from "./ui/Text";
 import * as ImagePicker from "expo-image-picker";
 import { ImagePlus, X } from "lucide-react-native";
-const MAX_IMAGES = 6;
+const DEFAULT_MAX_IMAGES = 6;
 
 interface Props {
   uris: string[];
@@ -11,6 +11,8 @@ interface Props {
   theme: any;
   label?: string;
   helperText?: string;
+  /** Most photos allowed; posts take 4, check-ins 6. */
+  max?: number;
 }
 
 export function ImagePickerRow({
@@ -19,6 +21,7 @@ export function ImagePickerRow({
   theme,
   label = "Photos",
   helperText,
+  max: MAX_IMAGES = DEFAULT_MAX_IMAGES,
 }: Props) {
   const pickImages = async () => {
     if (uris.length >= MAX_IMAGES) {

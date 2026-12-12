@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { View } from "react-native";
+import { Image } from "expo-image";
 import { Text } from "./ui/Text";
 
 const avatarColors = [
@@ -15,11 +16,35 @@ function colorForName(name: string) {
   return avatarColors[Math.abs(hash) % avatarColors.length]
 }
 
-export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+/** Profile photo when `uri` is set, otherwise (or if it fails to load) coloured initials. */
+export function Avatar({
+  name,
+  size = 36,
+  uri,
+}: {
+  name: string;
+  size?: number;
+  uri?: string | null;
+}) {
+  const [failedUri, setFailedUri] = useState<string | null>(null)
   const color = colorForName(name || '?')
   const initials = name
     ? name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
     : '?'
+
+  if (uri && uri !== failedUri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}25` }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        transition={120}
+        accessibilityLabel={`${name}'s profile photo`}
+        onError={() => setFailedUri(uri)}
+      />
+    )
+  }
 
   return (
     <View

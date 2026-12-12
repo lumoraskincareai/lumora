@@ -198,7 +198,7 @@ export default function PostDetailScreen() {
             className="flex-row items-center gap-3"
             style={{ flex: 1 }}
           >
-            <Avatar name={post.authorName} size={36} />
+            <Avatar name={post.authorName} uri={post.authorAvatarUrl} size={36} />
 
             <View style={{ flex: 1 }}>
               <Text

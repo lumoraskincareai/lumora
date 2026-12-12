@@ -82,7 +82,7 @@ export function TrendingCommunity({
                       {post.title?.trim() || post.content}
                     </Text>
                     <View className="flex-row items-center gap-1.5">
-                      <Avatar name={post.authorName} size={18} />
+                      <Avatar name={post.authorName} uri={post.authorAvatarUrl} size={18} />
                       <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 11.5, flex: 1 }}>
                         {post.authorName}
                       </Text>

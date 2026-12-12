@@ -41,7 +41,7 @@ export default function UserProfileScreen() {
       ) : (
         <View className="px-4">
           <View className="items-center mt-4 mb-6">
-            <Avatar name={profile.name} size={72} />
+            <Avatar name={profile.name} uri={profile.avatarUrl} size={72} />
             <Text style={{ color: theme.foreground, fontSize: 20, fontWeight: '800', marginTop: 10 }}>
               {profile.name}
             </Text>

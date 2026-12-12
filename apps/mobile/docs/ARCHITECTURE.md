@@ -122,7 +122,7 @@ One file per resource in `src/api/`, each exporting thin typed functions:
 | `users.ts` | `/users/me` (get, `PATCH`), `/users/:id/public`, `/users/push-token` |
 | `weather.ts` | `/weather/current?lat=&lon=` |
 
-Image upload is the multipart call: [src/api/uploads.ts](../src/api/uploads.ts) builds a `FormData` of local URIs and returns hosted URLs (Supabase Storage), which are then attached to the post or check-in.
+Image upload is the multipart call: [src/api/uploads.ts](../src/api/uploads.ts) builds a `FormData` of local URIs and returns hosted URLs (Cloudflare R2, via the API), which are then attached to the post or check-in.
 
 Explore's "Popular in the community" row calls `GET /products/popular` through `getPopularProducts`.
 
