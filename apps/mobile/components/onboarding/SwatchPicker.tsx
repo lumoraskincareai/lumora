@@ -61,14 +61,31 @@ export function SwatchPicker({ value, onChange }: Props) {
         })}
       </View>
 
-      <View
-        className="rounded-xl px-4 py-3 mt-6"
-        style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }}
-      >
-        <Text className="text-sm" style={{ color: selected ? theme.foreground : theme.muted }}>
-          {selected ? `${selected.label}: ${selected.description}.` : "Pick the swatch that's closest to your natural skin."}
+      {selected ? (
+        <View className="flex-row items-center rounded-2xl px-4 py-3 mt-6" style={{ backgroundColor: theme.primaryLight }}>
+          <View
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              backgroundColor: selected.swatch,
+              borderWidth: 1,
+              borderColor: theme.border,
+              marginRight: 10,
+            }}
+          />
+          <Text className="text-sm flex-1" style={{ color: theme.foreground }}>
+            <Text className="text-sm font-semibold" style={{ color: theme.primary }}>
+              {selected.label}
+            </Text>
+            {`  ${selected.description}.`}
+          </Text>
+        </View>
+      ) : (
+        <Text className="text-[13px] text-center mt-6" style={{ color: theme.muted }}>
+          Pick the one closest to your natural, unexposed skin.
         </Text>
-      </View>
+      )}
     </View>
   );
 }

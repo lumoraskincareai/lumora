@@ -7,13 +7,15 @@ import { Lock } from "lucide-react-native";
 import { Text, TextInput } from "../../components/ui/Text";
 import { QuestionScreen } from "../../components/onboarding/QuestionScreen";
 import { OptionCard } from "../../components/onboarding/OptionCard";
-import { ChoiceChip } from "../../components/onboarding/ChoiceChip";
+import { ChoiceChip, ChoiceGrid } from "../../components/onboarding/ChoiceChip";
 import { ChipInput } from "../../components/onboarding/ChipInput";
+import { StepArt } from "../../components/onboarding/StepArt";
 import { SwatchPicker } from "../../components/onboarding/SwatchPicker";
 import { SkinQuiz } from "../../components/onboarding/SkinQuiz";
-import { SummaryCard, SummaryRow } from "../../components/onboarding/SummaryCard";
+import { SummaryCard, SummaryProgress, type SummaryRow } from "../../components/onboarding/SummaryCard";
 import { useOnboardingStore } from "../../src/store/useOnboardingStore";
 import { useTheme } from "../../src/theme/ThemeContext";
+import { iconColors } from "../../src/theme/iconColors";
 import {
   getMySkinProfile,
   patchSkinProfile,
@@ -52,10 +54,24 @@ import {
 } from "../../src/lib/onboardingSteps";
 
 const SECTIONS: Section[] = ["skin", "safety", "you"];
+
+// Icon and one-line hint for each budget preset in BUDGET_PRESETS.
+const BUDGET_LOOK: Record<number, { icon: string; description: string }> = {
+  500: { icon: "Wallet", description: "Just the basics" },
+  1000: { icon: "Coins", description: "A solid routine" },
+  2000: { icon: "Gem", description: "Room for serums" },
+  5000: { icon: "Crown", description: "Treat yourself" },
+};
+
+// Each section gets its own colour on the label and progress bar.
+const SECTION_TONES: Record<Section, string> = {
+  skin: iconColors.pink,
+  safety: iconColors.teal,
+  you: iconColors.purple,
+};
 const isSection = (v: unknown): v is Section => typeof v === "string" && (SECTIONS as string[]).includes(v);
 
 const labelOf = (options: Option[], value: string | null) => options.find((o) => o.value === value)?.label ?? "";
-const labelsOf = (options: Option[], values: string[]) => values.map((v) => labelOf(options, v) || v).join(", ");
 
 /**
  * The whole onboarding, on the entry route the app already links to. One
@@ -214,6 +230,10 @@ export default function OnboardingScreen() {
   };
 
   // ---- Answer helpers ---------------------------------------------------------
+  // A typed amount that isn't one of the presets.
+  const budgetCustom =
+    answers.monthlyBudget != null && !(BUDGET_PRESETS as number[]).includes(answers.monthlyBudget);
+
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
@@ -282,8 +302,8 @@ export default function OnboardingScreen() {
 
       case "sensitivities":
         return (
-          <View className="gap-5">
-            <View className="flex-row flex-wrap gap-2">
+          <View style={{ gap: 24 }}>
+            <ChoiceGrid>
               {SENSITIVITY_OPTIONS.map((o) => (
                 <ChoiceChip
                   key={o.value}
@@ -293,7 +313,7 @@ export default function OnboardingScreen() {
                   onPress={() => setAnswers({ sensitivities: toggle(answers.sensitivities, o.value) })}
                 />
               ))}
-            </View>
+            </ChoiceGrid>
             <View>
               <Text className="text-sm font-semibold mb-2" style={{ color: theme.foreground }}>
                 Something else? Type it in
@@ -304,9 +324,6 @@ export default function OnboardingScreen() {
                 max={MAX_AVOID_INGREDIENTS}
               />
             </View>
-            <Text className="text-xs" style={{ color: theme.muted }}>
-              Nothing bothers you? Just continue.
-            </Text>
           </View>
         );
 
@@ -373,12 +390,15 @@ export default function OnboardingScreen() {
 
       case "budget":
         return (
-          <View className="gap-4">
-            <View className="flex-row flex-wrap gap-2">
+          <View style={{ gap: 24 }}>
+            <ChoiceGrid>
               {BUDGET_PRESETS.map((amount) => (
                 <ChoiceChip
                   key={amount}
-                  label={`₹${amount}`}
+                  role="radio"
+                  icon={BUDGET_LOOK[amount]?.icon}
+                  description={BUDGET_LOOK[amount]?.description}
+                  label={`₹${amount.toLocaleString("en-IN")}`}
                   selected={answers.monthlyBudget === amount}
                   onPress={() => {
                     setBudgetText(String(amount));
@@ -386,26 +406,42 @@ export default function OnboardingScreen() {
                   }}
                 />
               ))}
-            </View>
+            </ChoiceGrid>
             <View>
               <Text className="text-sm font-semibold mb-2" style={{ color: theme.foreground }}>
                 Or enter your own
               </Text>
-              <TextInput
-                className="rounded-xl px-3.5 py-3 text-[17px]"
-                style={{ borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card, color: theme.foreground }}
-                placeholder="₹ per month"
-                placeholderTextColor={theme.muted}
-                keyboardType="number-pad"
-                maxLength={7}
-                value={budgetText}
-                accessibilityLabel="Monthly skincare budget in rupees"
-                onChangeText={(text) => {
-                  const digits = text.replace(/\D/g, "");
-                  setBudgetText(digits);
-                  setAnswers({ monthlyBudget: digits ? Number(digits) : null });
+              <View
+                className="flex-row items-center rounded-2xl px-4"
+                style={{
+                  height: 56,
+                  borderWidth: budgetCustom ? 1.5 : 1,
+                  borderColor: budgetCustom ? theme.primary : theme.border,
+                  backgroundColor: theme.card,
                 }}
-              />
+              >
+                <Text className="text-[17px] font-semibold mr-1.5" style={{ color: theme.foreground }}>
+                  ₹
+                </Text>
+                <TextInput
+                  className="flex-1 text-[17px]"
+                  style={{ color: theme.foreground, paddingVertical: 0 }}
+                  placeholder="Amount"
+                  placeholderTextColor={theme.muted}
+                  keyboardType="number-pad"
+                  maxLength={7}
+                  value={budgetText}
+                  accessibilityLabel="Monthly skincare budget in rupees"
+                  onChangeText={(text) => {
+                    const digits = text.replace(/\D/g, "");
+                    setBudgetText(digits);
+                    setAnswers({ monthlyBudget: digits ? Number(digits) : null });
+                  }}
+                />
+                <Text className="text-sm" style={{ color: theme.muted }}>
+                  per month
+                </Text>
+              </View>
             </View>
           </View>
         );
@@ -437,9 +473,11 @@ export default function OnboardingScreen() {
   return (
     <QuestionScreen
       sectionLabel={step.section ? SECTION_LABELS[step.section] : "All done"}
+      sectionTone={step.section ? SECTION_TONES[step.section] : iconColors.green}
       step={stepIndex + 1}
       totalSteps={plan.length}
       title={step.title}
+      art={<StepArt step={stepId} />}
       why={step.why}
       onBack={prevId || editSection || (fromSummary && stepId !== "summary") || (isQuiz && quizPicks.length) ? goBack : undefined}
       onNext={isQuiz ? confirmQuiz : advance}
@@ -449,39 +487,64 @@ export default function OnboardingScreen() {
       skipLabel={isQuiz ? "I'll pick it myself" : stepId === "situations" ? "Prefer not to say" : "Skip"}
       busy={saving}
     >
-      <Animated.View key={stepId} entering={reduceMotion ? undefined : FadeInRight.duration(260)} className="gap-3">
+      {/* gap via style: className gap isn't applied to an Animated.View, so the cards touched. */}
+      <Animated.View key={stepId} entering={reduceMotion ? undefined : FadeInRight.duration(260)} style={{ gap: 12 }}>
         {body(stepId)}
       </Animated.View>
     </QuestionScreen>
   );
 }
 
+// Section header icons on the recap.
+const SECTION_ICONS: Record<Section, string> = { skin: "Droplets", safety: "ShieldCheck", you: "Smile" };
+
 function Summary({ answers, onEdit }: { answers: Answers; onEdit: (s: Section) => void }) {
   const tone = SKIN_TONE_OPTIONS.find((o) => o.value === answers.skinTone);
+  const one = (options: Option[], value: string | null) => (labelOf(options, value) ? [labelOf(options, value)] : []);
+  const many = (options: Option[], values: string[]) => values.map((v) => labelOf(options, v) || v);
+
   const rows: Record<Section, SummaryRow[]> = {
     skin: [
-      { label: "Skin type", value: labelOf(SKIN_TYPE_OPTIONS, answers.skinType === UNSURE ? null : answers.skinType) },
-      { label: "Reacts easily", value: labelOf(SENSITIVITY_LEVEL_OPTIONS, answers.sensitiveSkin) },
-      { label: "Concerns", value: labelsOf(CONCERN_OPTIONS, answers.concerns) },
+      { label: "Skin type", icon: "Droplets", values: one(SKIN_TYPE_OPTIONS, answers.skinType === UNSURE ? null : answers.skinType) },
+      { label: "Reacts easily", icon: "Gauge", values: one(SENSITIVITY_LEVEL_OPTIONS, answers.sensitiveSkin) },
+      { label: "Concerns", icon: "CircleDot", values: many(CONCERN_OPTIONS, answers.concerns) },
       ...(answers.concerns.includes("acne")
-        ? [{ label: "Breakouts", value: labelOf(ACNE_TYPE_OPTIONS, answers.acneType) }]
+        ? [{ label: "Breakouts", icon: "Flame", values: one(ACNE_TYPE_OPTIONS, answers.acneType) }]
         : []),
     ],
     safety: [
-      { label: "Dislikes", value: [labelsOf(SENSITIVITY_OPTIONS, answers.sensitivities), ...answers.avoidIngredients].filter(Boolean).join(", ") },
-      { label: "Be careful", value: answers.specialSituations.length ? "Added (private)" : "" },
+      {
+        label: "Keep away from",
+        icon: "Flower2",
+        values: [...many(SENSITIVITY_OPTIONS, answers.sensitivities), ...answers.avoidIngredients],
+      },
+      { label: "Be careful about", icon: "Heart", values: answers.specialSituations.length ? ["Added (private)"] : [] },
     ],
     you: [
-      { label: "Skin tone", value: tone ? tone.label : "" },
-      { label: "Age", value: labelOf(AGE_RANGE_OPTIONS, answers.ageRange) },
-      { label: "Goals", value: labelsOf(GOAL_OPTIONS, answers.goals) },
-      { label: "Budget", value: answers.monthlyBudget != null ? `₹${answers.monthlyBudget} a month` : "" },
+      { label: "Skin tone", icon: "Sun", values: tone ? [tone.label] : [], swatch: tone?.swatch },
+      { label: "Age", icon: "Calendar", values: one(AGE_RANGE_OPTIONS, answers.ageRange) },
+      { label: "Goals", icon: "Sparkles", values: many(GOAL_OPTIONS, answers.goals) },
+      {
+        label: "Monthly budget",
+        icon: "Wallet",
+        values: answers.monthlyBudget != null ? [`₹${answers.monthlyBudget.toLocaleString("en-IN")} a month`] : [],
+      },
     ],
   };
+
+  const all = SECTIONS.flatMap((s) => rows[s]);
   return (
-    <View className="gap-3">
+    <View style={{ gap: 14 }}>
+      <SummaryProgress answered={all.filter((r) => r.values.length > 0).length} total={all.length} />
       {SECTIONS.map((section) => (
-        <SummaryCard key={section} title={SECTION_LABELS[section]} rows={rows[section]} onEdit={() => onEdit(section)} />
+        <SummaryCard
+          key={section}
+          title={SECTION_LABELS[section]}
+          tone={SECTION_TONES[section]}
+          icon={SECTION_ICONS[section]}
+          rows={rows[section]}
+          onEdit={() => onEdit(section)}
+        />
       ))}
     </View>
   );

@@ -10,7 +10,7 @@ import { Check } from "lucide-react-native";
 import { Text } from "../ui/Text";
 import { useTheme } from "../../src/theme/ThemeContext";
 import { selectionHaptic } from "../../src/lib/haptics";
-import { iconFor } from "./icons";
+import { iconFor, toneFor } from "./icons";
 
 interface Props {
   label: string;
@@ -33,6 +33,7 @@ export function OptionCard({ label, description, icon, selected, mode, rank, dis
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const Icon = iconFor(icon);
+  const tone = toneFor(icon, theme.primary);
   const isRadio = mode === "radio";
 
   const press = (to: number) => {
@@ -63,13 +64,9 @@ export function OptionCard({ label, description, icon, selected, mode, rank, dis
         {Icon && (
           <View
             className="items-center justify-center rounded-xl mr-3"
-            style={{
-              width: 40,
-              height: 40,
-              backgroundColor: selected ? theme.card : theme.background,
-            }}
+            style={{ width: 42, height: 42, backgroundColor: selected ? tone : `${tone}1F` }}
           >
-            <Icon size={20} color={selected ? theme.primary : theme.muted} />
+            <Icon size={21} color={selected ? "#FFFFFF" : tone} />
           </View>
         )}
 
